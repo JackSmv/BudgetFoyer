@@ -44,8 +44,6 @@
     <string name="budgets_help">Allocation: set an item\'s limit (direct amount, or unit price × quantity). Edit: enter a transaction prefilled with the remaining allocation. Send all: post the remaining allocation directly. \"Copy\" takes the limit from the previous month.</string>
     <string name="budgets_over_income">Budgets above income</string>
     <string name="budgets_subtitle">Monthly limits per item</string>
-    <string name="by_category">By category</string>
-    <string name="by_day">By day</string>
     <string name="by_month">By month</string>
     <string name="cancel">Cancel</string>
     <string name="categories">Categories</string>
@@ -55,7 +53,6 @@
     <string name="charged_to_budget_of">Charged to the budget of: %1$s</string>
     <string name="choose_item">Choose an item</string>
     <string name="clear">Clear</string>
-    <string name="collapse">Collapse</string>
     <string name="color_dot_help">A white dot marks a color already used by another category.</string>
     <string name="color_label">Color (synced on every phone)</string>
     <string name="color_used_by">Color already used by: %1$s</string>
@@ -131,8 +128,6 @@
     <string name="full_summary_of">Full summary of %1$s</string>
     <string name="fund_analytics_help">Allocations: transactions on the item \"%1$s\" (deducted from the month balance). Expenses: transactions entered on these savings in months when they are budgeted (deducted from the savings).</string>
     <string name="got_it">Got it</string>
-    <string name="group_by_category">Group by category</string>
-    <string name="group_caption">%1$d transaction(s) · %2$d %%</string>
     <string name="help">Help</string>
     <string name="hide_evolution">Hide the evolution</string>
     <string name="hide_unallocated">Hide unallocated sub-categories</string>
@@ -318,4 +313,29 @@
     <string name="variable">Variable</string>
     <string name="variable_expenses">Variable expenses</string>
     <string name="variable_lower">variable</string>
+    <string name="charge_kind">Charge type</string>
+    <string name="day">Day</string>
+    <string name="group_chip">By %1$s</string>
+    <string name="charge_kind_short">type</string>
+    <string name="category_short">category</string>
+    <string name="day_short">day</string>
+    <string name="group_kind_example">Fixed charges, variable charges, income</string>
+    <string name="group_category_example">Housing, food, transport…</string>
+    <string name="group_day_example">Date of each transaction</string>
+    <string name="grouping_title">Group transactions</string>
+    <string name="grouping_subtitle">Turn on one or more levels: they nest in the order shown by the numbers.</string>
+    <string name="preview">Preview</string>
+    <string name="preview_empty">No transactions to show.</string>
+    <string name="preview_more">+ %1$d other group(s) of the same level (%2$s)</string>
+    <string name="group_by_default">Default (by day)</string>
+    <string name="show_operations">Show</string>
+    <string name="group_operations">%1$d transaction(s)</string>
+    <string name="share_of_expenses">%1$d %% of expenses</string>
+    <string name="share_of_income">%1$d %% of income</string>
+    <string name="share_of_group">%1$d %% of %2$s</string>
+    <string name="groups_hint">Tap a group to open or close it</string>
+    <string name="expand_all">Expand all</string>
+    <string name="collapse_all">Collapse all</string>
+    <string name="expand">Open</string>
+    <string name="collapse">Close</string>
 </resources>

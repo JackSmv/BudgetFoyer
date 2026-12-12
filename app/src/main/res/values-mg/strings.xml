@@ -43,8 +43,6 @@
     <string name="budgets_help">Tsinjara: mametraka ny fetran\'ny andalana iray (vola mivantana, na vidiny iray × isa). Ovay: manoratra hetsika efa feno ny sisan\'ny vola natokana. Alefaso daholo: raketo mivantana ny sisan\'ny vola natokana. « Alaivo » dia maka ny fetra tamin\'ny volana teo aloha.</string>
     <string name="budgets_over_income">Tetibola mihoatra ny fidiram-bola</string>
     <string name="budgets_subtitle">Fetra isam-bolana isaky ny andalana</string>
-    <string name="by_category">Isaky ny sokajy</string>
-    <string name="by_day">Isan\'andro</string>
     <string name="by_month">Isam-bolana</string>
     <string name="cancel">Foano</string>
     <string name="categories">Sokajy</string>
@@ -54,7 +52,6 @@
     <string name="charged_to_budget_of">Ampidirina amin\'ny tetibolan\'ny: %1$s</string>
     <string name="choose_item">Misafidiana andalana</string>
     <string name="clear">Fafao</string>
-    <string name="collapse">Ahenoy</string>
     <string name="color_dot_help">Ny teboka fotsy dia manondro loko efa ampiasain\'ny sokajy hafa.</string>
     <string name="color_label">Loko (mitovy amin\'ny finday rehetra)</string>
     <string name="color_used_by">Loko efa ampiasain\'ny: %1$s</string>
@@ -130,8 +127,6 @@
     <string name="full_summary_of">Tatitra feno amin\'ny %1$s</string>
     <string name="fund_analytics_help">Vola natokana: hetsika amin\'ny andalana « %1$s » (esorina amin\'ny sisa amin\'ny volana). Fandaniana: hetsika voasoratra amin\'ity tahiry ity amin\'ireo volana misy tetibola azy (esorina amin\'ny tahiry).</string>
     <string name="got_it">Azoko</string>
-    <string name="group_by_category">Atambary isaky ny sokajy</string>
-    <string name="group_caption">Hetsika %1$d · %2$d %%</string>
     <string name="help">Fanampiana</string>
     <string name="hide_evolution">Afeno ny fivoarana</string>
     <string name="hide_unallocated">Afeno ny zana-tsokajy tsy misy vola natokana</string>
@@ -317,4 +312,29 @@
     <string name="variable">Miovaova</string>
     <string name="variable_expenses">Fandaniana miovaova</string>
     <string name="variable_lower">miovaova</string>
+    <string name="charge_kind">Karazana fandaniana</string>
+    <string name="day">Andro</string>
+    <string name="group_chip">Araka ny %1$s</string>
+    <string name="charge_kind_short">karazany</string>
+    <string name="category_short">sokajy</string>
+    <string name="day_short">andro</string>
+    <string name="group_kind_example">Fandaniana raikitra, miovaova, fidiram-bola</string>
+    <string name="group_category_example">Trano, sakafo, fitaterana…</string>
+    <string name="group_day_example">Daty isaky ny hetsika</string>
+    <string name="grouping_title">Atambaro ny hetsika</string>
+    <string name="grouping_subtitle">Alefaso ny ambaratonga iray na maromaro: mifanaraka amin\'ny laharana no filaharany.</string>
+    <string name="preview">Topi-maso</string>
+    <string name="preview_empty">Tsy misy hetsika aseho.</string>
+    <string name="preview_more">+ vondrona %1$d hafa amin\'io ambaratonga io (%2$s)</string>
+    <string name="group_by_default">Araka ny mahazatra (isan\'andro)</string>
+    <string name="show_operations">Asehoy</string>
+    <string name="group_operations">Hetsika %1$d</string>
+    <string name="share_of_expenses">%1$d %% amin\'ny fandaniana</string>
+    <string name="share_of_income">%1$d %% amin\'ny fidiram-bola</string>
+    <string name="share_of_group">%1$d %% amin\'ny %2$s</string>
+    <string name="groups_hint">Tsindrio ny vondrona iray hanokafana na hanakatonana azy</string>
+    <string name="expand_all">Sokafy daholo</string>
+    <string name="collapse_all">Akatony daholo</string>
+    <string name="expand">Sokafy</string>
+    <string name="collapse">Akatony</string>
 </resources>

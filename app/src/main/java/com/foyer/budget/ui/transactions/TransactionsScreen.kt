@@ -18,7 +18,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.UnfoldLess
+import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Search
@@ -44,6 +46,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import com.foyer.budget.ui.theme.Brand
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -95,58 +99,6 @@ private fun selectedChipColors() = FilterChipDefaults.filterChipColors(
     selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
     selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondary,
 )
-
-/** Header of a group (day or category) with its total. */
-@Composable
-private fun GroupHeader(title: String, totalCents: Long, caption: String? = null, color: Color? = null, icon: String? = null) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (color != null) {
-            CategoryIconBadge(icon, color, 30.dp)
-            Spacer(Modifier.width(10.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            caption?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        Text(formatMoney(totalCents, signed = true), style = MaterialTheme.typography.labelLarge, color = balanceColor(totalCents), fontWeight = FontWeight.SemiBold)
-    }
-}
-
-/**
- * Header of a category when grouping by category: banner tinted with its color,
- * separated from the previous group by a gap and a line, to tell categories apart.
- */
-@Composable
-private fun CategoryGroupHeader(title: String, totalCents: Long, caption: String, color: Color, icon: String?, first: Boolean) {
-    Column(Modifier.fillMaxWidth()) {
-        if (!first) {
-            Spacer(Modifier.height(10.dp))
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 2.dp, color = MaterialTheme.colorScheme.outlineVariant)
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(color.copy(alpha = 0.16f))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.width(4.dp).height(32.dp).clip(MaterialTheme.shapes.small).background(color))
-            Spacer(Modifier.width(8.dp))
-            CategoryIconBadge(icon, color, 30.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(formatMoney(totalCents, signed = true), style = MaterialTheme.typography.titleSmall, color = balanceColor(totalCents), fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
 
 /** Choice of a category (or all / uncategorized) in a menu. */
 @Composable
@@ -205,6 +157,17 @@ fun TransactionsScreen(
     val f = state.filters
     var confirmDelete by remember { mutableStateOf<TransactionDetails?>(null) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var groupingOpen by rememberSaveable { mutableStateOf(false) }
+    // Groups the user opened or closed. Others follow the default: kinds and categories closed, so the
+    // list reads like a menu of totals; everything open while searching, to show the results.
+    var opened by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var closed by rememberSaveable { mutableStateOf(listOf<String>()) }
+    fun isOpen(g: OperationGroup) = when {
+        !g.collapsible || g.key in opened -> true
+        g.key in closed -> false
+        else -> f.query.isNotBlank()
+    }
+    val foldable = remember(state.groups) { state.groups.flatten().filter { it.collapsible } }
     val dayFormat = if (f.searchesAllMonths) dayHeaderWithYear else dayHeader
 
     Column(Modifier.fillMaxSize()) {
@@ -237,43 +200,49 @@ fun TransactionsScreen(
             )
             LaunchedEffect(Unit) { if (f.query.isEmpty()) focus.requestFocus() }
         }
-        if (!f.searchesAllMonths) MonthSelector(state.month, viewModel::selectMonth)
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TypeFilter.entries.forEach { t ->
-                FilterChip(
-                    selected = f.type == t,
-                    onClick = { viewModel.setFilter(t) },
-                    label = { Text(t.label) },
-                    colors = selectedChipColors(),
-                )
-            }
-        }
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CategoryFilterChip(state.categories, f.categoryId, viewModel::setCategory)
-            FilterChip(
-                selected = f.grouping == Grouping.CATEGORY,
-                onClick = { viewModel.setGrouping(if (f.grouping == Grouping.CATEGORY) Grouping.DAY else Grouping.CATEGORY) },
-                label = { Text(stringResource(R.string.group_by_category)) },
-                leadingIcon = { Icon(Icons.Outlined.Category, null, Modifier.size(18.dp)) },
-                colors = selectedChipColors(),
-            )
-            if (f.query.isNotBlank()) {
-                FilterChip(
-                    selected = f.allMonths,
-                    onClick = { viewModel.setAllMonths(!f.allMonths) },
-                    label = { Text(stringResource(R.string.all_months)) },
-                    colors = selectedChipColors(),
-                )
-            }
-        }
         LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+            // Month and filters scroll with the list, leaving the room to the operations (landscape, small screens).
+            item(key = "filters") {
+                Column {
+                    if (!f.searchesAllMonths) MonthSelector(state.month, viewModel::selectMonth)
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TypeFilter.entries.forEach { t ->
+                            FilterChip(
+                                selected = f.type == t,
+                                onClick = { viewModel.setFilter(t) },
+                                label = { Text(t.label) },
+                                colors = selectedChipColors(),
+                            )
+                        }
+                    }
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterChip(
+                            selected = f.grouping != DEFAULT_GROUPING,
+                            onClick = { groupingOpen = true },
+                            label = { Text(groupingSummary(f.grouping), maxLines = 1) },
+                            leadingIcon = { Icon(Icons.Outlined.AccountTree, null, Modifier.size(18.dp)) },
+                            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(18.dp)) },
+                            colors = selectedChipColors(),
+                        )
+                        CategoryFilterChip(state.categories, f.categoryId, viewModel::setCategory)
+                        if (f.query.isNotBlank()) {
+                            FilterChip(
+                                selected = f.allMonths,
+                                onClick = { viewModel.setAllMonths(!f.allMonths) },
+                                label = { Text(stringResource(R.string.all_months)) },
+                                colors = selectedChipColors(),
+                            )
+                        }
+                    }
+                }
+            }
             if (state.drafts.isNotEmpty()) {
                 item(key = "drafts") {
                     DraftsCard(
@@ -292,41 +261,76 @@ fun TransactionsScreen(
                     else stringResource(R.string.no_posted_transaction_month)
                 )
             }
-            val row: LazyListScope.(List<TransactionDetails>) -> Unit = { list ->
+            // Operations of a group, shifted under its header with the group's colored rail.
+            fun LazyListScope.row(list: List<TransactionDetails>, ancestors: List<OperationGroup>) {
                 items(list, key = { it.transaction.id }) { item ->
-                    SwipeToDelete(onDelete = { confirmDelete = item }) {
-                        TransactionRow(item) { onEdit(item.transaction.id) }
+                    Nested(ancestors) {
+                        SwipeToDelete(onDelete = { confirmDelete = item }) {
+                            TransactionRow(item) { onEdit(item.transaction.id) }
+                        }
                     }
                 }
             }
-            when (f.grouping) {
-                Grouping.DAY -> state.items.groupBy { it.transaction.date }.forEach { (day, items) ->
-                    item(key = "h$day") {
-                        GroupHeader(
-                            title = day.format(dayFormat).replaceFirstChar { it.titlecase(Locale.FRANCE) },
-                            totalCents = items.sumOf { it.signedCents },
-                        )
+            if (foldable.isNotEmpty()) item(key = "fold") {
+                val allOpen = foldable.all(::isOpen)
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.groups_hint), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = {
+                        val keys = foldable.map { it.key }
+                        opened = if (allOpen) emptyList() else keys
+                        closed = if (allOpen) keys else emptyList()
+                    }) {
+                        Icon(if (allOpen) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(if (allOpen) R.string.collapse_all else R.string.expand_all))
                     }
-                    row(items)
-                }
-                Grouping.CATEGORY -> state.groups.forEachIndexed { i, g ->
-                    item(key = "c${g.categoryId}") {
-                        CategoryGroupHeader(
-                            title = g.name,
-                            totalCents = g.totalCents,
-                            caption = stringResource(
-                                R.string.group_caption, g.items.size,
-                                percent(g.items.sumOf { it.transaction.amountCents }, state.items.sumOf { it.transaction.amountCents }),
-                            ),
-                            color = g.colorArgb.toColor(),
-                            icon = g.icon,
-                            first = i == 0,
-                        )
-                    }
-                    row(g.items)
                 }
             }
+            val dayTitle = { g: OperationGroup -> g.day!!.format(dayFormat).replaceFirstChar { it.titlecase(L10n.locale) } }
+            // [ancestors]: enclosing groups, outermost first (empty for the outermost groups).
+            fun LazyListScope.groups(groups: List<OperationGroup>, ancestors: List<OperationGroup>) {
+                val parent = ancestors.lastOrNull()
+                groups.forEachIndexed { i, g ->
+                    val open = isOpen(g)
+                    val toggle = {
+                        if (open) { opened = opened - g.key; closed = closed + g.key }
+                        else { closed = closed - g.key; opened = opened + g.key }
+                    }
+                    item(key = "g${g.key}") {
+                        val foldState = open.takeIf { g.collapsible }
+                        when {
+                            g.dim == GroupDim.DAY -> Nested(ancestors) { GroupHeader(dayTitle(g), g.totalCents) }
+                            parent == null -> BannerGroupHeader(g, g.caption(null), first = i == 0, expanded = foldState, onToggle = toggle)
+                            else -> Nested(ancestors) {
+                                GroupHeader(
+                                    g.title, g.totalCents, g.caption(parent), color = g.color(), icon = g.icon,
+                                    expanded = foldState, onToggle = toggle,
+                                )
+                            }
+                        }
+                    }
+                    if (!open) return@forEachIndexed
+                    // Under a plain day grouping, operations stay flush left as before.
+                    val inner = if (ancestors.isEmpty() && g.dim == GroupDim.DAY) emptyList() else ancestors + g
+                    if (g.children.isEmpty()) row(g.items, inner) else groups(g.children, ancestors + g)
+                }
+            }
+            groups(state.groups, emptyList())
         }
+    }
+
+    if (groupingOpen) {
+        GroupingSheet(
+            selected = f.grouping,
+            groups = state.groups,
+            dayLabel = { it.day!!.format(dayFormat).replaceFirstChar { c -> c.titlecase(L10n.locale) } },
+            onToggle = viewModel::toggleGrouping,
+            onReset = viewModel::resetGrouping,
+            onDismiss = { groupingOpen = false },
+        )
     }
 
     alert?.let { (id, a) ->

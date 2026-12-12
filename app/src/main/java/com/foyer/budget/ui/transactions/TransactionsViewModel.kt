@@ -31,12 +31,6 @@ enum class TypeFilter(@StringRes val labelRes: Int) {
     val label: String get() = L10n.string(labelRes)
 }
 
-enum class Grouping(@StringRes val labelRes: Int) {
-    DAY(R.string.by_day), CATEGORY(R.string.by_category);
-
-    val label: String get() = L10n.string(labelRes)
-}
-
 /** "Sans catégorie" filter in the category choice. */
 const val NO_CATEGORY = -1L
 
@@ -47,21 +41,13 @@ data class OperationFilters(
     val allMonths: Boolean = false,
     /** null: all; [NO_CATEGORY]: uncategorized; otherwise the category id. */
     val categoryId: Long? = null,
-    val grouping: Grouping = Grouping.DAY,
+    /** Grouping levels, outermost first (see [GroupDim]); never empty. */
+    val grouping: List<GroupDim> = DEFAULT_GROUPING,
 ) {
     val searchesAllMonths get() = allMonths && query.isNotBlank()
 }
 
-/** Transactions of one category ("Par catégorie" grouping). */
-data class CategoryGroup(
-    val categoryId: Long?,
-    val name: String,
-    val colorArgb: Long?,
-    val icon: String?,
-    val items: List<TransactionDetails>,
-) {
-    val totalCents get() = items.sumOf { it.signedCents }
-}
+val DEFAULT_GROUPING = listOf(GroupDim.DAY)
 
 /** Effect on the month balance (0 for spending from budgeted savings). */
 val TransactionDetails.signedCents: Long
@@ -79,19 +65,28 @@ data class TransactionsUiState(
     val drafts: List<TransactionDetails> = emptyList(),
     /** Categories offered in the filter (depending on the chosen type). */
     val categories: List<Category> = emptyList(),
+    /** [items] grouped following [OperationFilters.grouping]. */
+    val groups: List<OperationGroup> = emptyList(),
 ) {
     val filter get() = filters.type
     val totalCents: Long get() = items.sumOf { it.signedCents }
-
-    val groups: List<CategoryGroup>
-        get() = items.groupBy { it.transaction.categoryId }
-            .map { (id, list) -> CategoryGroup(id, list.first().categoryName ?: L10n.string(R.string.uncategorized), list.first().categoryColor, list.first().categoryIcon, list) }
-            .sortedByDescending { kotlin.math.abs(it.totalCents) }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransactionsViewModel(private val repo: BudgetRepository) : ViewModel() {
-    private val filters = MutableStateFlow(OperationFilters())
+    private val filters = MutableStateFlow(OperationFilters(grouping = savedGrouping()))
+
+    /** Grouping kept from the last visit (it is a habit, unlike the filters). */
+    private fun savedGrouping(): List<GroupDim> {
+        val saved = repo.settings.operationsGrouping ?: return DEFAULT_GROUPING
+        return saved.split(',').mapNotNull { n -> GroupDim.entries.firstOrNull { it.name == n } }.sortedBy(GroupDim::ordinal)
+            .ifEmpty { DEFAULT_GROUPING }
+    }
+
+    private fun setGrouping(g: List<GroupDim>) {
+        repo.settings.operationsGrouping = g.joinToString(",") { it.name }
+        filters.update { it.copy(grouping = g) }
+    }
 
     private val source = combine(repo.selectedMonth, filters.map { it.searchesAllMonths }.distinctUntilChanged()) { m, all -> m to all }
         .flatMapLatest { (m, all) ->
@@ -114,11 +109,13 @@ class TransactionsViewModel(private val repo: BudgetRepository) : ViewModel() {
             }
             return typeOk && categoryOk && d.matches(f.query)
         }
+        val kept = items.filter(::keep)
         TransactionsUiState(
             month = month,
             filters = f,
             drafts = drafts.filter(::keep),
-            items = items.filter(::keep),
+            items = kept,
+            groups = groupOperations(kept, f.grouping),
             categories = when (f.type) {
                 TypeFilter.INCOME -> catalog.ofType(TransactionType.INCOME)
                 TypeFilter.EXPENSE, TypeFilter.PRE_CONSUMED -> catalog.ofType(TransactionType.EXPENSE)
@@ -132,7 +129,13 @@ class TransactionsViewModel(private val repo: BudgetRepository) : ViewModel() {
     fun setQuery(q: String) = filters.update { it.copy(query = q) }
     fun setAllMonths(v: Boolean) = filters.update { it.copy(allMonths = v) }
     fun setCategory(id: Long?) = filters.update { it.copy(categoryId = id) }
-    fun setGrouping(g: Grouping) = filters.update { it.copy(grouping = g) }
+    /** Adds or removes a grouping level; levels always nest in [GroupDim] order, and one always stays. */
+    fun toggleGrouping(dim: GroupDim) {
+        val g = filters.value.grouping
+        if (g == listOf(dim)) return
+        setGrouping((if (dim in g) g - dim else g + dim).sortedBy(GroupDim::ordinal))
+    }
+    fun resetGrouping() = setGrouping(DEFAULT_GROUPING)
 
     private val _alert = MutableStateFlow<Pair<Long, BudgetAlert>?>(null)
     /** Limit alert to confirm before posting a draft (draft id, alert). */
