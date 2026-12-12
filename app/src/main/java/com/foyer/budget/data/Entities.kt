@@ -1,5 +1,8 @@
 package com.foyer.budget.data
 
+import androidx.annotation.StringRes
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -15,10 +18,12 @@ fun newUid(): String = UUID.randomUUID().toString()
 enum class TransactionType { EXPENSE, INCOME }
 
 /** Category type: expenses are either fixed or variable. */
-enum class CategoryKind(val label: String) {
-    FIXED("Charges fixes"),
-    VARIABLE("Charges variables"),
-    INCOME("Revenus");
+enum class CategoryKind(@StringRes val labelRes: Int) {
+    FIXED(R.string.fixed_expenses),
+    VARIABLE(R.string.variable_expenses),
+    INCOME(R.string.income_plural);
+
+    val label: String get() = L10n.string(labelRes)
 
     val transactionType: TransactionType
         get() = if (this == INCOME) TransactionType.INCOME else TransactionType.EXPENSE
@@ -184,7 +189,7 @@ data class TransactionDetails(
     val fromSavingsBudget: Boolean = false,
 ) {
     /** Main label: the sub-category if any, otherwise the category. */
-    val title: String get() = subCategoryName ?: categoryName ?: "Sans catégorie"
+    val title: String get() = subCategoryName ?: categoryName ?: L10n.string(R.string.uncategorized)
 }
 
 /** Allocations (amounts set aside) of a savings fund for a month. */

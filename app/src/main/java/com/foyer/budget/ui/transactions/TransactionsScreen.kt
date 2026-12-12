@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.transactions
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.CategoryIconDot
 import com.foyer.budget.ui.components.CategoryIconBadge
 import com.foyer.budget.ui.components.percent
@@ -83,8 +86,8 @@ import com.foyer.budget.ui.theme.Negative
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val dayHeader = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRANCE)
-private val dayHeaderWithYear = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRANCE)
+private val dayHeader get() = DateTimeFormatter.ofPattern(L10n.string(R.string.fmt_day_header), L10n.locale)
+private val dayHeaderWithYear get() = DateTimeFormatter.ofPattern(L10n.string(R.string.fmt_day_header_year), L10n.locale)
 
 @Composable
 private fun selectedChipColors() = FilterChipDefaults.filterChipColors(
@@ -157,9 +160,9 @@ private fun CategoryFilterChip(categories: List<Category>, selected: Long?, onSe
             label = {
                 Text(
                     when (selected) {
-                        null -> "Toutes les catégories"
-                        NO_CATEGORY -> "Sans catégorie"
-                        else -> current?.name ?: "Catégorie"
+                        null -> stringResource(R.string.all_categories)
+                        NO_CATEGORY -> stringResource(R.string.uncategorized)
+                        else -> current?.name ?: stringResource(R.string.category)
                     },
                     maxLines = 1,
                 )
@@ -169,7 +172,7 @@ private fun CategoryFilterChip(categories: List<Category>, selected: Long?, onSe
             colors = selectedChipColors(),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Toutes les catégories") }, onClick = { onSelect(null); open = false })
+            DropdownMenuItem(text = { Text(stringResource(R.string.all_categories)) }, onClick = { onSelect(null); open = false })
             var lastKind: CategoryKind? = null
             categories.forEach { c ->
                 if (c.kind != lastKind) {
@@ -187,7 +190,7 @@ private fun CategoryFilterChip(categories: List<Category>, selected: Long?, onSe
                 )
             }
             HorizontalDivider()
-            DropdownMenuItem(text = { Text("Sans catégorie") }, onClick = { onSelect(NO_CATEGORY); open = false })
+            DropdownMenuItem(text = { Text(stringResource(R.string.uncategorized)) }, onClick = { onSelect(NO_CATEGORY); open = false })
         }
     }
 }
@@ -206,16 +209,16 @@ fun TransactionsScreen(
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
-            "Opérations",
-            "${state.items.size} opération(s) · ${formatMoney(state.totalCents, signed = true)}" +
-                if (f.searchesAllMonths) " · tous les mois" else "",
-            info = "Glissez une opération vers la gauche pour la supprimer. Touchez-la pour la modifier.",
+            stringResource(R.string.nav_transactions),
+            stringResource(R.string.transactions_count_total, state.items.size, formatMoney(state.totalCents, signed = true)) +
+                if (f.searchesAllMonths) stringResource(R.string.suffix_all_months) else "",
+            info = stringResource(R.string.transactions_help),
         ) {
             IconButton(onClick = {
                 if (searchOpen) viewModel.setQuery("")
                 searchOpen = !searchOpen
             }) {
-                Icon(if (searchOpen) Icons.Outlined.SearchOff else Icons.Outlined.Search, "Rechercher")
+                Icon(if (searchOpen) Icons.Outlined.SearchOff else Icons.Outlined.Search, stringResource(R.string.search))
             }
         }
         if (searchOpen || f.query.isNotEmpty()) {
@@ -223,10 +226,10 @@ fun TransactionsScreen(
             OutlinedTextField(
                 value = f.query,
                 onValueChange = viewModel::setQuery,
-                placeholder = { Text("Intitulé, description, montant, membre…") },
+                placeholder = { Text(stringResource(R.string.search_placeholder)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 trailingIcon = {
-                    if (f.query.isNotEmpty()) IconButton(onClick = { viewModel.setQuery("") }) { Icon(Icons.Outlined.Close, "Effacer") }
+                    if (f.query.isNotEmpty()) IconButton(onClick = { viewModel.setQuery("") }) { Icon(Icons.Outlined.Close, stringResource(R.string.clear)) }
                 },
                 singleLine = true,
                 shape = MaterialTheme.shapes.extraLarge,
@@ -257,7 +260,7 @@ fun TransactionsScreen(
             FilterChip(
                 selected = f.grouping == Grouping.CATEGORY,
                 onClick = { viewModel.setGrouping(if (f.grouping == Grouping.CATEGORY) Grouping.DAY else Grouping.CATEGORY) },
-                label = { Text("Regrouper par catégorie") },
+                label = { Text(stringResource(R.string.group_by_category)) },
                 leadingIcon = { Icon(Icons.Outlined.Category, null, Modifier.size(18.dp)) },
                 colors = selectedChipColors(),
             )
@@ -265,7 +268,7 @@ fun TransactionsScreen(
                 FilterChip(
                     selected = f.allMonths,
                     onClick = { viewModel.setAllMonths(!f.allMonths) },
-                    label = { Text("Tous les mois") },
+                    label = { Text(stringResource(R.string.all_months)) },
                     colors = selectedChipColors(),
                 )
             }
@@ -284,9 +287,9 @@ fun TransactionsScreen(
             val filtered = f.query.isNotBlank() || f.categoryId != null
             if (state.items.isEmpty()) item(key = "empty") {
                 EmptyState(
-                    if (filtered) "Aucune opération ne correspond." +
-                        (if (f.query.isNotBlank() && !f.allMonths) " Essayez « Tous les mois »." else "")
-                    else "Aucune opération comptabilisée ce mois-ci."
+                    if (filtered) stringResource(R.string.no_matching_transaction) +
+                        (if (f.query.isNotBlank() && !f.allMonths) stringResource(R.string.try_all_months) else "")
+                    else stringResource(R.string.no_posted_transaction_month)
                 )
             }
             val row: LazyListScope.(List<TransactionDetails>) -> Unit = { list ->
@@ -311,8 +314,10 @@ fun TransactionsScreen(
                         CategoryGroupHeader(
                             title = g.name,
                             totalCents = g.totalCents,
-                            caption = "${g.items.size} opération(s) · " +
-                                "${percent(g.items.sumOf { it.transaction.amountCents }, state.items.sumOf { it.transaction.amountCents })} %",
+                            caption = stringResource(
+                                R.string.group_caption, g.items.size,
+                                percent(g.items.sumOf { it.transaction.amountCents }, state.items.sumOf { it.transaction.amountCents }),
+                            ),
                             color = g.colorArgb.toColor(),
                             icon = g.icon,
                             first = i == 0,
@@ -329,19 +334,19 @@ fun TransactionsScreen(
             alert = a,
             onConfirm = { state.drafts.firstOrNull { it.transaction.id == id }?.let { viewModel.post(it, force = true) } ?: viewModel.dismissAlert() },
             onDismiss = viewModel::dismissAlert,
-            confirmLabel = "Comptabiliser quand même",
-            dismissLabel = "Annuler",
+            confirmLabel = stringResource(R.string.post_anyway),
+            dismissLabel = stringResource(R.string.cancel),
         )
     }
     confirmDelete?.let { d ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text(if (d.transaction.draft) "Supprimer ce brouillon ?" else "Supprimer cette opération ?") },
+            title = { Text(stringResource(if (d.transaction.draft) R.string.delete_draft_q else R.string.delete_transaction_q)) },
             text = { Text("${d.title} · ${formatMoney(d.transaction.amountCents)}") },
             confirmButton = {
-                TextButton(onClick = { viewModel.delete(d.transaction.id); confirmDelete = null }) { Text("Supprimer", color = Negative) }
+                TextButton(onClick = { viewModel.delete(d.transaction.id); confirmDelete = null }) { Text(stringResource(R.string.delete), color = Negative) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -355,8 +360,8 @@ private fun DraftsCard(
     onDelete: (TransactionDetails) -> Unit,
 ) {
     SectionCard(
-        title = "Brouillons (${drafts.size}) · non comptabilisés",
-        info = "Les brouillons n'entrent ni dans les totaux ni dans les budgets tant qu'ils ne sont pas comptabilisés.",
+        title = stringResource(R.string.drafts_title, drafts.size),
+        info = stringResource(R.string.drafts_help),
     ) {
         drafts.forEachIndexed { i, d ->
             if (i > 0) HorizontalDivider(Modifier.padding(vertical = 2.dp))
@@ -370,14 +375,14 @@ private fun DraftsCard(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onEdit(d.transaction.id) }) {
-                    Icon(Icons.Outlined.Edit, "Modifier", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Outlined.Edit, stringResource(R.string.edit), tint = MaterialTheme.colorScheme.primary)
                 }
-                IconButton(onClick = { onDelete(d) }) { Icon(Icons.Outlined.Delete, "Supprimer", tint = Negative) }
+                IconButton(onClick = { onDelete(d) }) { Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = Negative) }
                 Spacer(Modifier.width(6.dp))
                 FilledTonalButton(onClick = { onPost(d) }) {
                     Icon(Icons.Outlined.TaskAlt, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Comptabiliser", maxLines = 1)
+                    Text(stringResource(R.string.post), maxLines = 1)
                 }
             }
         }
@@ -403,7 +408,7 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Supprimer", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.delete), color = Color.White, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(8.dp))
                 Icon(Icons.Outlined.Delete, null, tint = Color.White)
             }

@@ -1,5 +1,6 @@
 package com.foyer.budget
 
+import com.foyer.budget.i18n.L10n
 import com.foyer.budget.data.Budget
 import com.foyer.budget.data.Catalog
 import com.foyer.budget.data.Category
@@ -63,7 +64,7 @@ class MonthSummaryTest {
         // Loyer + Sorties have a budget: 800 000 + 300 000 spent
         assertEquals(1_100_000, s.budgetedSpentCents)
         val housing = s.expenseLines.first { it.category?.id == 1L }
-        assertEquals(listOf("Loyer", "Électricité", "Non précisé"), housing.subs.map { it.name })
+        assertEquals(listOf("Loyer", "Électricité", L10n.string(R.string.unspecified)), housing.subs.map { it.name })
     }
 
     @Test fun budgetedSavingsIsAllocatedAndItsSpendingStaysOutOfTheMonth() {

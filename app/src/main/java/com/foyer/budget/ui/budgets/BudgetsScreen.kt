@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.budgets
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.CategoryIconDot
 import com.foyer.budget.ui.components.subColor
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,19 +115,16 @@ fun BudgetsScreen(
     val scope = rememberCoroutineScope()
     val report: (Int) -> Unit = { n ->
         scope.launch {
-            snackbar.showSnackbar(if (n == 0) "Aucun budget à reprendre du mois précédent" else "$n budget(s) repris du mois précédent")
+            snackbar.showSnackbar(if (n == 0) L10n.string(R.string.no_budget_to_copy) else L10n.string(R.string.budgets_copied, n))
         }
     }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(
-                "Budgets",
-                "Plafonds mensuels par intitulé",
-                info = "Allocation : fixer le plafond d'un intitulé (montant direct, ou prix unitaire × quantité). " +
-                    "Modifier : saisir une opération préremplie avec le reste de l'allocation. " +
-                    "Tout envoyer : comptabiliser directement le reste de l'allocation. " +
-                    "« Reprendre » copie le plafond du mois précédent.",
+                stringResource(R.string.nav_budgets),
+                stringResource(R.string.budgets_subtitle),
+                info = stringResource(R.string.budgets_help),
             )
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item { MonthSelector(state.month, viewModel::selectMonth) }
@@ -138,7 +138,7 @@ fun BudgetsScreen(
                     ) {
                         Icon(Icons.Outlined.ContentCopy, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Reprendre tous les budgets du mois précédent")
+                        Text(stringResource(R.string.copy_all_budgets))
                     }
                 }
                 CategoryKind.expenseKinds.forEach { kind ->
@@ -179,17 +179,17 @@ fun BudgetsScreen(
         val amount = line.remainingCents ?: return@let
         AlertDialog(
             onDismissRequest = { sending = null },
-            title = { Text("Envoyer vers les opérations ?") },
+            title = { Text(stringResource(R.string.send_to_transactions_q)) },
             text = {
                 Column {
                     Text(
-                        "Une dépense « ${line.name} » de ${formatMoney(amount)} sera comptabilisée sur ${state.month.label()}.",
+                        stringResource(R.string.send_expense_message, line.name, formatMoney(amount), state.month.label()),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     if (line.spentCents > 0) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "C'est le reste de l'allocation : ${formatMoney(line.spentCents)} déjà dépensés sur ${formatMoney(line.budgetCents ?: 0)}.",
+                            stringResource(R.string.send_remaining_detail, formatMoney(line.spentCents), formatMoney(line.budgetCents ?: 0)),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -200,10 +200,10 @@ fun BudgetsScreen(
                 TextButton(onClick = {
                     viewModel.sendToOperations(sub, amount, line.budget?.description.orEmpty())
                     sending = null
-                    scope.launch { snackbar.showSnackbar("${formatMoney(amount)} envoyés dans les opérations") }
-                }) { Text("Envoyer") }
+                    scope.launch { snackbar.showSnackbar(L10n.string(R.string.amount_sent, formatMoney(amount))) }
+                }) { Text(stringResource(R.string.send)) }
             },
-            dismissButton = { TextButton(onClick = { sending = null }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { sending = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -223,7 +223,7 @@ fun BudgetsScreen(
         val prev = state.previous[subId]
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("Budget « ${sub.name} »") },
+            title = { Text(stringResource(R.string.budget_of, sub.name)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (versions.isNotEmpty()) {
@@ -232,7 +232,7 @@ fun BudgetsScreen(
                             versions = versions,
                             resolved = resolved,
                             mergedAmountCents = sub.budgetCents,
-                            amountLabel = "Plafond",
+                            amountLabel = stringResource(R.string.limit),
                             onKeep = { v ->
                                 v.amountCents?.let { text = centsToInput(it) }
                                 byQuantity = false
@@ -244,18 +244,17 @@ fun BudgetsScreen(
                         )
                         Spacer(Modifier.height(8.dp))
                     }
-                    Text("Dépensé ce mois : ${formatMoney(sub.spentCents)}", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.spent_this_month_amount, formatMoney(sub.spentCents)), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(12.dp))
                     Row(
                         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { byQuantity = !byQuantity },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = byQuantity, onCheckedChange = { byQuantity = it })
-                        Text("C'est une quantité", fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.is_quantity), fontWeight = FontWeight.Medium)
                         InfoHint(
-                            "Saisissez le prix unitaire et la quantité : le plafond de l'intitulé est calculé " +
-                                "automatiquement (prix unitaire × quantité).",
-                            title = "Budget en quantité",
+                            stringResource(R.string.quantity_help),
+                            title = stringResource(R.string.quantity_budget),
                         )
                     }
                     if (byQuantity) {
@@ -263,7 +262,7 @@ fun BudgetsScreen(
                             OutlinedTextField(
                                 value = unitPrice,
                                 onValueChange = { v -> unitPrice = v.filter { it.isDigit() || it == ',' || it == '.' } },
-                                label = { Text("Prix unitaire") },
+                                label = { Text(stringResource(R.string.unit_price)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 modifier = Modifier.weight(1.4f),
@@ -271,7 +270,7 @@ fun BudgetsScreen(
                             OutlinedTextField(
                                 value = quantity,
                                 onValueChange = { v -> quantity = v.filter { it.isDigit() || it == ',' || it == '.' } },
-                                label = { Text("Quantité") },
+                                label = { Text(stringResource(R.string.quantity)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 modifier = Modifier.weight(1f),
@@ -279,8 +278,8 @@ fun BudgetsScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            if (quantityTotal != null) "Plafond : ${formatMoney(unitPriceCents!!)} × $quantity = ${formatMoney(quantityTotal)}"
-                            else "Plafond : saisissez le prix unitaire et la quantité",
+                            if (quantityTotal != null) stringResource(R.string.limit_computed, formatMoney(unitPriceCents!!), quantity, formatMoney(quantityTotal))
+                            else stringResource(R.string.limit_enter_values),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -288,7 +287,7 @@ fun BudgetsScreen(
                         OutlinedTextField(
                             value = text,
                             onValueChange = { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } },
-                            label = { Text("Plafond mensuel (vide = aucun)") },
+                            label = { Text(stringResource(R.string.monthly_limit_empty_none)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
@@ -297,7 +296,7 @@ fun BudgetsScreen(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("Description (facultatif)") },
+                        label = { Text(stringResource(R.string.description_optional)) },
                         minLines = 2,
                         maxLines = 5,
                     )
@@ -305,7 +304,7 @@ fun BudgetsScreen(
                         Spacer(Modifier.height(8.dp))
                         AssistChip(
                             onClick = { text = centsToInput(prev) },
-                            label = { Text("Mois précédent : ${formatMoney(prev)}") },
+                            label = { Text(stringResource(R.string.previous_month_amount, formatMoney(prev))) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
                         )
                     }
@@ -320,9 +319,9 @@ fun BudgetsScreen(
                         else viewModel.setLimit(subId, parseMoneyToCents(text), description)
                         editing = null
                     },
-                ) { Text("Enregistrer") }
+                ) { Text(stringResource(R.string.save)) }
             },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -362,13 +361,13 @@ private fun CategoryBudgetCard(
                 val outside = line.totalCents - line.budgetedSpentCents
                 Text(
                     line.budgetCents?.let { "${formatMoney(line.budgetedSpentCents)} / ${formatMoney(it)}" }
-                        ?: "${formatMoney(line.totalCents)} · sans budget",
+                        ?: stringResource(R.string.no_budget_suffix, formatMoney(line.totalCents)),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (line.budgetCents != null && line.budgetedSpentCents > line.budgetCents) Negative else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (line.budgetCents != null && outside > 0) {
                     Text(
-                        "+ ${formatMoney(outside)} hors budget",
+                        stringResource(R.string.outside_budget, formatMoney(outside)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -377,7 +376,7 @@ private fun CategoryBudgetCard(
             IconButton(onClick = onCopyCategory, enabled = hasPrevious) {
                 Icon(
                     Icons.Outlined.ContentCopy,
-                    "Reprendre les budgets de ${line.name} du mois précédent",
+                    stringResource(R.string.copy_category_budgets, line.name),
                     Modifier.size(20.dp),
                     tint = if (hasPrevious) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 )
@@ -391,7 +390,7 @@ private fun CategoryBudgetCard(
         AnimatedVisibility(expanded) {
             Column(Modifier.padding(top = 8.dp)) {
                 if (line.subs.isEmpty()) {
-                    Text("Ajoutez des sous-catégories dans les réglages pour définir un budget.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.add_subcategories_for_budget), style = MaterialTheme.typography.bodySmall)
                 }
                 // Allocated first, then unallocated, each in alphabetical order ("Non précisé" last).
                 // Beyond 3 sub-categories, the unallocated ones are collapsed.
@@ -439,7 +438,7 @@ private fun UnallocatedToggle(shown: Boolean, count: Int, onToggle: () -> Unit) 
     TextButton(onClick = onToggle) {
         Icon(if (shown) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
-        Text(if (shown) "Masquer les sous-catégories non allouées" else "Afficher $count sous-catégorie(s) non allouée(s)")
+        Text(if (shown) stringResource(R.string.hide_unallocated) else stringResource(R.string.show_unallocated, count))
     }
 }
 
@@ -493,10 +492,10 @@ private fun SubBudgetRow(
                 }
                 Text(
                     when {
-                        isFund && sub.budgetCents != null -> "${formatMoney(sub.budgetCents)} alloués à l'épargne (déduits du solde du mois)"
+                        isFund && sub.budgetCents != null -> stringResource(R.string.allocated_to_savings, formatMoney(sub.budgetCents))
                         sub.budgetCents != null -> "${formatMoney(sub.spentCents)} / ${formatMoney(sub.budgetCents)}"
-                        previous != null -> "${formatMoney(sub.spentCents)} · mois précédent : ${formatMoney(previous)}"
-                        else -> "${formatMoney(sub.spentCents)} · touchez pour fixer un plafond"
+                        previous != null -> stringResource(R.string.spent_prev_month, formatMoney(sub.spentCents), formatMoney(previous))
+                        else -> stringResource(R.string.spent_tap_to_set, formatMoney(sub.spentCents))
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -505,7 +504,7 @@ private fun SubBudgetRow(
             if (previous != null && previous != sub.budgetCents) {
                 TextButton(onClick = onCopy) {
                     Icon(Icons.Outlined.ContentCopy, null, Modifier.padding(end = 4.dp).size(18.dp))
-                    Text("Reprendre")
+                    Text(stringResource(R.string.copy))
                 }
             }
         }
@@ -516,9 +515,9 @@ private fun SubBudgetRow(
         if (editable) {
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SubAction(Icons.Outlined.Tune, "Allocation", onClick)
-                SubAction(Icons.Outlined.EditNote, "Modifier", onAdjust, enabled = canSend)
-                SubAction(Icons.AutoMirrored.Outlined.Send, "Tout envoyer", onSend, enabled = canSend)
+                SubAction(Icons.Outlined.Tune, stringResource(R.string.allocation), onClick)
+                SubAction(Icons.Outlined.EditNote, stringResource(R.string.edit), onAdjust, enabled = canSend)
+                SubAction(Icons.AutoMirrored.Outlined.Send, stringResource(R.string.send_all), onSend, enabled = canSend)
             }
         }
     }
@@ -545,7 +544,7 @@ private fun BudgetProgress(spent: Long, budget: Long, color: androidx.compose.ui
     val over = spent > budget
     ProgressTrack(ratio, budgetUsageColor(spent, budget), height = if (compact) 6.dp else 8.dp)
     Text(
-        if (over) "Dépassé de ${formatMoney(spent - budget)}" else "Reste ${formatMoney(budget - spent)}",
+        if (over) stringResource(R.string.exceeded_by, formatMoney(spent - budget)) else stringResource(R.string.remaining_amount, formatMoney(budget - spent)),
         style = MaterialTheme.typography.labelSmall,
         color = if (over) Negative else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 3.dp),

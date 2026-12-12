@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.transactions
 
+import androidx.annotation.StringRes
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.foyer.budget.data.BudgetAlert
@@ -22,11 +25,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 
-enum class TypeFilter(val label: String) {
-    ALL("Toutes"), EXPENSE("Dépenses"), INCOME("Revenus"), PRE_CONSUMED("Déjà consommé")
+enum class TypeFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.filter_all), EXPENSE(R.string.expenses), INCOME(R.string.income), PRE_CONSUMED(R.string.already_consumed);
+
+    val label: String get() = L10n.string(labelRes)
 }
 
-enum class Grouping(val label: String) { DAY("Par jour"), CATEGORY("Par catégorie") }
+enum class Grouping(@StringRes val labelRes: Int) {
+    DAY(R.string.by_day), CATEGORY(R.string.by_category);
+
+    val label: String get() = L10n.string(labelRes)
+}
 
 /** "Sans catégorie" filter in the category choice. */
 const val NO_CATEGORY = -1L
@@ -76,7 +85,7 @@ data class TransactionsUiState(
 
     val groups: List<CategoryGroup>
         get() = items.groupBy { it.transaction.categoryId }
-            .map { (id, list) -> CategoryGroup(id, list.first().categoryName ?: "Sans catégorie", list.first().categoryColor, list.first().categoryIcon, list) }
+            .map { (id, list) -> CategoryGroup(id, list.first().categoryName ?: L10n.string(R.string.uncategorized), list.first().categoryColor, list.first().categoryIcon, list) }
             .sortedByDescending { kotlin.math.abs(it.totalCents) }
 }
 

@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.transactions
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.InfoHint
 import com.foyer.budget.ui.components.CategoryIconDot
 import com.foyer.budget.ui.components.CategoryIconBadge
@@ -115,15 +118,15 @@ fun EditTransactionScreen(
             title = {
                 Text(
                     when {
-                        form.isNew -> "Nouvelle opération"
-                        form.draft -> "Brouillon"
-                        else -> "Modifier l'opération"
+                        form.isNew -> stringResource(R.string.new_transaction)
+                        form.draft -> stringResource(R.string.draft)
+                        else -> stringResource(R.string.edit_transaction)
                     }
                 )
             },
-            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
             actions = {
-                if (!form.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, "Supprimer") }
+                if (!form.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, stringResource(R.string.delete)) }
                 SettingsAction()
             },
         )
@@ -141,7 +144,7 @@ fun EditTransactionScreen(
                 )
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                listOf(TransactionType.EXPENSE to "Dépense", TransactionType.INCOME to "Revenu")
+                listOf(TransactionType.EXPENSE to stringResource(R.string.expense), TransactionType.INCOME to stringResource(R.string.income_single))
                     .forEachIndexed { i, (type, label) ->
                         SegmentedButton(
                             selected = form.type == type,
@@ -159,7 +162,7 @@ fun EditTransactionScreen(
                 OutlinedTextField(
                     value = form.amount,
                     onValueChange = { v -> viewModel.update { it.copy(amount = v.filter { c -> c.isDigit() || c == ',' || c == '.' }) } },
-                    label = { Text("Montant") },
+                    label = { Text(stringResource(R.string.amount)) },
                     suffix = { Text(if (MoneySettings.currencyCode == "MGA") "Ar" else MoneySettings.currencyCode) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.headlineSmall,
@@ -173,14 +176,14 @@ fun EditTransactionScreen(
                 OutlinedTextField(
                     value = form.note,
                     onValueChange = { v -> viewModel.update { it.copy(note = v) } },
-                    label = { Text("Description (facultatif)") },
+                    label = { Text(stringResource(R.string.description_optional)) },
                     minLines = 2,
                     maxLines = 6,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
             }
 
-            SectionCard(title = if (isExpense) "Type de charge et intitulé" else "Intitulé") {
+            SectionCard(title = stringResource(if (isExpense) R.string.expense_type_and_item else R.string.item)) {
                 val kind = if (!isExpense) CategoryKind.INCOME
                     else form.expenseKind ?: catalog.category(form.categoryId)?.kind ?: CategoryKind.FIXED
                 if (isExpense) {
@@ -208,11 +211,11 @@ fun EditTransactionScreen(
                 )
             }
 
-            SectionCard(title = "Date et mois budgétaire") {
+            SectionCard(title = stringResource(R.string.date_and_budget_month)) {
                 OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.CalendarMonth, null)
                     Spacer(Modifier.width(8.dp))
-                    Text(form.date.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.FRANCE)))
+                    Text(form.date.format(DateTimeFormatter.ofPattern(stringResource(R.string.fmt_full_date), L10n.locale)))
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -227,26 +230,25 @@ fun EditTransactionScreen(
                     Spacer(Modifier.width(10.dp))
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (isExpense) "Déjà consommé" else "Salaire anticipé",
+                            stringResource(if (isExpense) R.string.already_consumed else R.string.early_salary),
                             fontWeight = FontWeight.SemiBold,
                         )
                         InfoHint(
-                            if (isExpense) "Dépense payée avec le salaire du mois suivant : elle sera déduite de ce salaire."
-                            else "Revenu reçu en avance, destiné au budget du mois suivant.",
-                            title = if (isExpense) "Déjà consommé" else "Salaire anticipé",
+                            stringResource(if (isExpense) R.string.already_consumed_help else R.string.early_salary_help),
+                            title = stringResource(if (isExpense) R.string.already_consumed else R.string.early_salary),
                         )
                     }
                     Switch(checked = form.nextMonth, onCheckedChange = { v -> viewModel.update { it.copy(nextMonth = v) } })
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Imputé sur le budget de : ${form.budgetMonth.label()}",
+                    stringResource(R.string.charged_to_budget_of, form.budgetMonth.label()),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 if (isExpense && !form.nextMonth && form.date.dayOfMonth >= viewModel.payday) {
                     Text(
-                        "Le salaire est arrivé ? Si cette dépense puise dans le salaire du mois prochain, activez « Déjà consommé ».",
+                        stringResource(R.string.salary_arrived_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
@@ -255,7 +257,7 @@ fun EditTransactionScreen(
             }
 
             if (members.isNotEmpty()) {
-                SectionCard(title = if (isExpense) "Payé par" else "Reçu par") {
+                SectionCard(title = stringResource(if (isExpense) R.string.paid_by else R.string.received_by)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         members.forEach { m ->
                             FilterChip(
@@ -276,9 +278,8 @@ fun EditTransactionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     InfoHint(
-                        "Un brouillon reste visible dans Opérations mais n'entre ni dans les totaux ni dans les budgets " +
-                            "tant qu'il n'est pas comptabilisé.",
-                        title = "Brouillon",
+                        stringResource(R.string.draft_help),
+                        title = stringResource(R.string.draft),
                     )
                     OutlinedButton(
                         onClick = { viewModel.save(onDone, asDraft = true) },
@@ -287,7 +288,7 @@ fun EditTransactionScreen(
                     ) {
                         Icon(Icons.Outlined.EditNote, null, Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Brouillon", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.draft), style = MaterialTheme.typography.titleSmall)
                     }
                     Button(
                         onClick = { viewModel.save(onDone) },
@@ -297,7 +298,7 @@ fun EditTransactionScreen(
                     ) {
                         Icon(Icons.Outlined.TaskAlt, null, Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Comptabiliser", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.post), style = MaterialTheme.typography.titleSmall)
                     }
                 }
             } else {
@@ -306,7 +307,7 @@ fun EditTransactionScreen(
                     enabled = form.isValid,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
-                ) { Text("Enregistrer", style = MaterialTheme.typography.titleMedium) }
+                ) { Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium) }
             }
             if (!form.isNew) {
                 OutlinedButton(
@@ -317,7 +318,7 @@ fun EditTransactionScreen(
                 ) {
                     Icon(Icons.Outlined.Delete, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (form.draft) "Supprimer le brouillon" else "Supprimer l'opération")
+                    Text(stringResource(if (form.draft) R.string.delete_draft else R.string.delete_transaction))
                 }
             }
         }
@@ -336,9 +337,9 @@ fun EditTransactionScreen(
                         viewModel.update { it.copy(date = date) }
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.cancel)) } },
         ) { DatePicker(pickerState) }
     }
 
@@ -347,16 +348,16 @@ fun EditTransactionScreen(
             alert = a,
             onConfirm = { viewModel.save(onDone, force = true) },
             onDismiss = viewModel::dismissAlert,
-            confirmLabel = if (form.canBeDraft) "Comptabiliser quand même" else "Enregistrer quand même",
+            confirmLabel = stringResource(if (form.canBeDraft) R.string.post_anyway else R.string.save_anyway),
         )
     }
 
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Supprimer cette opération ?") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(onDone) }) { Text("Supprimer") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+            title = { Text(stringResource(R.string.delete_transaction_q)) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.delete(onDone) }) { Text(stringResource(R.string.delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -383,7 +384,7 @@ private fun SubCategoryDropdown(
     val selectedSub = selectedSubs.getOrNull(selectedIndex)
     val display = when {
         selectedSub != null -> selectedSub.name
-        selectedCategory != null -> "${selectedCategory.name} (sans intitulé)"
+        selectedCategory != null -> stringResource(R.string.category_without_item, selectedCategory.name)
         else -> ""
     }
     val q = normalizeSearch(query)
@@ -396,9 +397,9 @@ private fun SubCategoryDropdown(
         OutlinedTextField(
             value = if (expanded) query else display,
             onValueChange = { query = it; expanded = true },
-            label = { Text("Intitulé") },
-            placeholder = { Text(if (expanded) "Rechercher…" else "Choisir un intitulé") },
-            supportingText = selectedCategory?.takeIf { !expanded }?.let { c -> { Text("Catégorie : ${c.name}") } },
+            label = { Text(stringResource(R.string.item)) },
+            placeholder = { Text(stringResource(if (expanded) R.string.search_ellipsis else R.string.choose_item)) },
+            supportingText = selectedCategory?.takeIf { !expanded }?.let { c -> { Text(stringResource(R.string.category_name, c.name)) } },
             leadingIcon = selectedCategory?.takeIf { !expanded }?.let { c ->
                 { CategoryIconBadge(c.icon, subCategoryColor(c.colorArgb, selectedIndex.coerceAtLeast(0))) }
             },
@@ -451,7 +452,7 @@ private fun SubCategoryDropdown(
             }
             if (shown == 0) {
                 Text(
-                    "Aucun intitulé ne correspond.",
+                    stringResource(R.string.no_matching_item),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),

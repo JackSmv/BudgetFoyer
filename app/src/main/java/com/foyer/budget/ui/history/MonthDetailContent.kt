@@ -1,5 +1,7 @@
 package com.foyer.budget.ui.history
 
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.chartLinkTarget
 import com.foyer.budget.ui.components.LinkedChartArea
 import com.foyer.budget.data.SavingsOverview
@@ -64,8 +66,8 @@ fun LazyListScope.monthDetailItems(s: MonthSummary, onEdit: (Long) -> Unit, savi
     item(key = "budget") { BudgetOverviewCard(s) }
     item(key = "income") {
         val lines = s.incomeLines.filter { it.totalCents > 0 }
-        SectionCard(title = "Revenus · ${formatMoney(s.incomeCents)}") {
-            if (lines.isEmpty()) EmptyState("Aucun revenu.")
+        SectionCard(title = stringResource(R.string.title_with_amount, stringResource(R.string.income), formatMoney(s.incomeCents))) {
+            if (lines.isEmpty()) EmptyState(stringResource(R.string.no_income))
             lines.forEach { CategoryDetail(it, showBudget = false) }
         }
     }
@@ -73,15 +75,15 @@ fun LazyListScope.monthDetailItems(s: MonthSummary, onEdit: (Long) -> Unit, savi
     CategoryKind.expenseKinds.forEach { kind ->
         val lines = s.expenseLines.filter { it.kind == kind && (it.totalCents > 0 || it.budgetCents != null) }
         item(key = kind.name) {
-            SectionCard(title = "${kind.label} · ${formatMoney(lines.sumOf { it.totalCents })}") {
-                if (lines.isEmpty()) EmptyState("Rien ce mois-ci.")
+            SectionCard(title = stringResource(R.string.title_with_amount, kind.label, formatMoney(lines.sumOf { it.totalCents }))) {
+                if (lines.isEmpty()) EmptyState(stringResource(R.string.nothing_this_month))
                 lines.forEach { CategoryDetail(it, showBudget = true) }
             }
         }
     }
     item(key = "ops") {
-        SectionCard(title = "Opérations (${s.transactions.size})") {
-            if (s.transactions.isEmpty()) EmptyState("Aucune opération.")
+        SectionCard(title = stringResource(R.string.transactions_n, s.transactions.size)) {
+            if (s.transactions.isEmpty()) EmptyState(stringResource(R.string.no_transaction))
         }
     }
     items(s.transactions, key = { it.transaction.id }) { TransactionRow(it) { onEdit(it.transaction.id) } }
@@ -98,8 +100,9 @@ private fun DailyFlowCard(s: MonthSummary) {
     // Expenses deducted from savings do not affect the month balance.
     val txs = s.transactions.filter { !it.fromSavingsBudget }.map { it.transaction }
     val hasBefore = txs.any { it.date < first }
+    val before = stringResource(R.string.before_short)
     val labels = buildList {
-        if (hasBefore) add("Avant")
+        if (hasBefore) add(before)
         for (d in 1..days) add(d.toString())
     }
     fun index(date: java.time.LocalDate): Int = when {
@@ -118,15 +121,15 @@ private fun DailyFlowCard(s: MonthSummary) {
     val cumulative = labels.indices.map { running += income[it] - expense[it]; running }
     var selected by rememberSaveable(s.month) { mutableStateOf<Int?>(null) }
 
-    SectionCard(title = "Flux du mois, jour par jour") {
+    SectionCard(title = stringResource(R.string.daily_flow)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            LegendItem(DustyBlue, "Revenus")
-            LegendItem(Mustard, "Dépenses")
-            LegendItem(DustyBlueDeep, "Solde cumulé")
+            LegendItem(DustyBlue, stringResource(R.string.income))
+            LegendItem(Mustard, stringResource(R.string.expenses))
+            LegendItem(DustyBlueDeep, stringResource(R.string.cumulative_balance))
         }
         Spacer(Modifier.height(12.dp))
         if (txs.isEmpty() && s.savingsAllocatedCents == 0L) {
-            EmptyState("Aucune opération ce mois-ci.")
+            EmptyState(stringResource(R.string.no_transaction_month))
         } else {
             LinkedChartArea { link ->
             BarChart(
@@ -144,13 +147,13 @@ private fun DailyFlowCard(s: MonthSummary) {
             selected?.let { i ->
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (labels[i] == "Avant") "Avant le 1er" else "${labels[i]} ${s.month.label()}",
+                    if (hasBefore && i == 0) stringResource(R.string.before_the_1st) else stringResource(R.string.day_of_month, labels[i], s.month.label()),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.chartLinkTarget(link, i),
                 )
-                AmountLine("Revenus", income[i])
-                AmountLine("Dépenses", expense[i])
-                AmountLine("Solde cumulé", cumulative[i], balanceColor(cumulative[i]), bold = true)
+                AmountLine(stringResource(R.string.income), income[i])
+                AmountLine(stringResource(R.string.expenses), expense[i])
+                AmountLine(stringResource(R.string.cumulative_balance), cumulative[i], balanceColor(cumulative[i]), bold = true)
             }
             }
         }
@@ -159,26 +162,26 @@ private fun DailyFlowCard(s: MonthSummary) {
 
 @Composable
 private fun BalanceSheetCard(s: MonthSummary) {
-    SectionCard(title = "Bilan : revenus − dépenses") {
-        AmountLine("Revenus", s.incomeCents)
+    SectionCard(title = stringResource(R.string.balance_sheet_title)) {
+        AmountLine(stringResource(R.string.income), s.incomeCents)
         if (s.preConsumedCents > 0) {
-            AmountLine("− Déjà consommé (avant le mois)", -s.preConsumedCents, PreConsumedColor)
-            AmountLine("= Revenus nets disponibles", s.netAvailableCents, bold = true)
+            AmountLine(stringResource(R.string.minus_already_consumed), -s.preConsumedCents, PreConsumedColor)
+            AmountLine(stringResource(R.string.equals_net_available), s.netAvailableCents, bold = true)
         }
-        AmountLine(if (s.preConsumedCents > 0) "− Dépenses du mois" else "− Dépenses", -s.monthExpenseCents)
+        AmountLine(stringResource(if (s.preConsumedCents > 0) R.string.minus_month_expenses else R.string.minus_expenses), -s.monthExpenseCents)
         if (s.savingsAllocatedCents > 0) {
-            AmountLine("    dont épargnes allouées (budgets)", -s.savingsAllocatedCents, SavingsColor)
+            AmountLine(stringResource(R.string.of_which_savings_allocated), -s.savingsAllocatedCents, SavingsColor)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        AmountLine("Solde", s.balanceCents, balanceColor(s.balanceCents), bold = true)
+        AmountLine(stringResource(R.string.balance), s.balanceCents, balanceColor(s.balanceCents), bold = true)
         Spacer(Modifier.height(10.dp))
         Text(
-            "Répartition des dépenses" + if (s.preConsumedCents > 0) " (déjà consommé inclus)" else "",
+            stringResource(if (s.preConsumedCents > 0) R.string.expense_split_incl_consumed else R.string.expense_split),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        AmountLine("Charges fixes", s.fixedCents)
-        AmountLine("Charges variables", s.variableCents)
+        AmountLine(stringResource(R.string.fixed_expenses), s.fixedCents)
+        AmountLine(stringResource(R.string.variable_expenses), s.variableCents)
     }
 }
 
@@ -193,7 +196,7 @@ private fun CategoryDetail(line: CategoryLine, showBudget: Boolean) {
         }
         if (showBudget && line.budgetCents != null) {
             Text(
-                "Budget ${formatMoney(line.budgetCents)}",
+                stringResource(R.string.budget_amount, formatMoney(line.budgetCents)),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (line.budgetedSpentCents > line.budgetCents) Negative else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 20.dp),

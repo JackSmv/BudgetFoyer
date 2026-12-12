@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.components
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +37,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val versionTime = DateTimeFormatter.ofPattern("d MMM à HH:mm", Locale.FRANCE)
+private val versionTime get() = DateTimeFormatter.ofPattern(L10n.string(R.string.fmt_version_time), L10n.locale)
 
 /** Color of the "Conflit" badge. */
 val ConflictColor = Color(0xFFC0392B)
@@ -43,7 +46,7 @@ val ConflictColor = Color(0xFFC0392B)
 @Composable
 fun ConflictTag(count: Int) {
     if (count <= 0) return
-    Tag(if (count > 1) "Conflit ×$count" else "Conflit", ConflictColor.copy(alpha = 0.14f), ConflictColor)
+    Tag(if (count > 1) stringResource(R.string.conflict_times, count) else stringResource(R.string.conflict), ConflictColor.copy(alpha = 0.14f), ConflictColor)
 }
 
 /**
@@ -59,7 +62,7 @@ fun ConflictCard(
     onKeep: (ConflictVersion) -> Unit,
     onMarkResolved: () -> Unit,
     modifier: Modifier = Modifier,
-    amountLabel: String = "Montant",
+    amountLabel: String = L10n.string(R.string.amount),
     /** False inside a dialog, which already has its own margins. */
     outerPadding: Boolean = true,
 ) {
@@ -80,19 +83,16 @@ fun ConflictCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (resolved) "Conflit rectifié : enregistrez pour valider"
-                    else if (count > 1) "$count conflits de synchronisation" else "Conflit de synchronisation",
+                    if (resolved) stringResource(R.string.conflict_resolved_save)
+                    else if (count > 1) stringResource(R.string.sync_conflicts_n, count) else stringResource(R.string.sync_conflict),
                     style = MaterialTheme.typography.titleSmall,
                     color = if (resolved) Positive else ConflictColor,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (!resolved) {
                     InfoHint(
-                        "Plusieurs appareils ont modifié cette ligne sans s'être synchronisés. Les montants ont été " +
-                            "additionnés" + (mergedAmountCents?.let { " (${formatMoney(it)})" } ?: "") +
-                            " et les descriptions réunies avec leurs auteurs. Choisissez la bonne version, " +
-                            "ou corrigez puis marquez comme résolu.",
-                        title = "Conflit de synchronisation",
+                        stringResource(R.string.conflict_help, mergedAmountCents?.let { " (${formatMoney(it)})" } ?: ""),
+                        title = stringResource(R.string.sync_conflict),
                     )
                 }
             }
@@ -110,7 +110,7 @@ fun ConflictCard(
                                 )
                             }
                             Text(
-                                if (v.deleted) "A supprimé cette ligne"
+                                if (v.deleted) stringResource(R.string.deleted_this_row)
                                 else "$amountLabel : ${v.amountCents?.let(::formatMoney) ?: "—"}" +
                                     if (v.description.isNotBlank()) " · ${v.description}" else "",
                                 style = MaterialTheme.typography.bodySmall,
@@ -118,14 +118,14 @@ fun ConflictCard(
                             )
                         }
                         if (!v.deleted) {
-                            OutlinedButton(onClick = { onKeep(v) }) { Text("Garder") }
+                            OutlinedButton(onClick = { onKeep(v) }) { Text(stringResource(R.string.keep)) }
                         }
                     }
                 }
                 FilledTonalButton(onClick = onMarkResolved, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Garder les valeurs actuelles (résolu)")
+                    Text(stringResource(R.string.keep_current_values))
                 }
             }
         }

@@ -1,5 +1,7 @@
 package com.foyer.budget.ui.transactions
 
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,13 +35,13 @@ fun BudgetAlertDialog(
     alert: BudgetAlert,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    confirmLabel: String = "Enregistrer quand même",
-    dismissLabel: String = "Modifier",
+    confirmLabel: String = stringResource(R.string.save_anyway),
+    dismissLabel: String = stringResource(R.string.edit),
 ) {
     val (title, color, icon) = when (alert.level) {
-        BudgetAlert.Level.NEAR -> Triple("Budget presque atteint", MustardDeep, Icons.Filled.WarningAmber)
-        BudgetAlert.Level.REACHED -> Triple("Budget atteint", Color(0xFFD08A2E), Icons.Filled.ReportProblem)
-        BudgetAlert.Level.OVER -> Triple("Budget dépassé", Negative, Icons.Filled.ErrorOutline)
+        BudgetAlert.Level.NEAR -> Triple(stringResource(R.string.budget_almost_reached), MustardDeep, Icons.Filled.WarningAmber)
+        BudgetAlert.Level.REACHED -> Triple(stringResource(R.string.budget_reached), Color(0xFFD08A2E), Icons.Filled.ReportProblem)
+        BudgetAlert.Level.OVER -> Triple(stringResource(R.string.budget_exceeded), Negative, Icons.Filled.ErrorOutline)
     }
     val remaining = alert.limitCents - alert.spentCents
     AlertDialog(
@@ -49,16 +51,15 @@ fun BudgetAlertDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Avec cette dépense, « ${alert.subName} » atteint ${alert.percent} % " +
-                        "de son budget de ${alert.month.label()}.",
+                    stringResource(R.string.budget_alert_message, alert.subName, alert.percent, alert.month.label()),
                 )
                 ProgressTrack(alert.spentCents.toFloat() / alert.limitCents, color, height = 10.dp)
-                Line("Dépensé", formatMoney(alert.spentCents), color)
-                Line("Plafond", formatMoney(alert.limitCents), MaterialTheme.colorScheme.onSurface)
+                Line(stringResource(R.string.spent), formatMoney(alert.spentCents), color)
+                Line(stringResource(R.string.limit), formatMoney(alert.limitCents), MaterialTheme.colorScheme.onSurface)
                 if (remaining >= 0) {
-                    Line("Reste disponible", formatMoney(remaining), MaterialTheme.colorScheme.onSurface)
+                    Line(stringResource(R.string.remaining_available), formatMoney(remaining), MaterialTheme.colorScheme.onSurface)
                 } else {
-                    Line("Dépassement", formatMoney(-remaining), Negative)
+                    Line(stringResource(R.string.overrun), formatMoney(-remaining), Negative)
                 }
             }
         },

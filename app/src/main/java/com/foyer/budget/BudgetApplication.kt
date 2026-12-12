@@ -4,6 +4,7 @@ import android.app.Application
 import com.foyer.budget.data.AppDatabase
 import com.foyer.budget.data.BudgetRepository
 import com.foyer.budget.data.SettingsStore
+import com.foyer.budget.i18n.L10n
 import com.foyer.budget.sync.SyncScheduler
 import com.foyer.budget.ui.components.MoneySettings
 
@@ -17,6 +18,7 @@ class BudgetApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        L10n.init(this)
         MoneySettings.currencyCode = repository.settings.currency.value
         if (repository.settings.syncConfig.value.isConfigured) {
             SyncScheduler.schedulePeriodic(this)

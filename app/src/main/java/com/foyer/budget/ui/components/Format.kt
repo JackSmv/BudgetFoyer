@@ -1,5 +1,6 @@
 package com.foyer.budget.ui.components
 
+import com.foyer.budget.i18n.L10n
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -60,8 +61,9 @@ fun centsToInput(cents: Long): String =
 fun percent(part: Long, total: Long): Int =
     if (total <= 0) 0 else (part * 100.0 / total).let { kotlin.math.round(it).toInt() }
 
-private val monthFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", FR)
-private val shortMonthFormatter = DateTimeFormatter.ofPattern("MMM yy", FR)
+// Month names follow the app language (the activity restarts when it changes).
+private val monthFormatter get() = DateTimeFormatter.ofPattern("MMMM yyyy", L10n.locale)
+private val shortMonthFormatter get() = DateTimeFormatter.ofPattern("MMM yy", L10n.locale)
 
-fun YearMonth.label(): String = format(monthFormatter).replaceFirstChar { it.titlecase(FR) }
+fun YearMonth.label(): String = format(monthFormatter).replaceFirstChar { it.titlecase(L10n.locale) }
 fun YearMonth.shortLabel(): String = format(shortMonthFormatter).replace(".", "")

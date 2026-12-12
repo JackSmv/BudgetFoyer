@@ -1,5 +1,7 @@
 package com.foyer.budget.sync
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -18,14 +20,14 @@ fun interface SyncApi {
 /** [offline]: the server is unreachable (no internet); changes stay queued. */
 class SyncException(message: String, val offline: Boolean = false) : Exception(message)
 
-private const val OFFLINE = "Hors ligne"
+private val OFFLINE get() = L10n.string(R.string.sync_offline)
 
 class HttpSyncApi : SyncApi {
     override fun exchange(url: String, body: JSONObject): JSONObject {
         val conn = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (e: Exception) {
-            throw SyncException("Adresse du script invalide")
+            throw SyncException(L10n.string(R.string.sync_bad_url))
         }
         try {
             conn.requestMethod = "POST"
@@ -39,13 +41,11 @@ class HttpSyncApi : SyncApi {
             val code = conn.responseCode
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw SyncException("Le serveur a répondu « erreur $code »")
+            if (code !in 200..299) throw SyncException(L10n.string(R.string.sync_http_error, code))
             return try {
                 JSONObject(text)
             } catch (e: JSONException) {
-                throw SyncException(
-                    "Réponse inattendue : vérifiez l'URL du déploiement et que l'accès est « Tout le monde »"
-                )
+                throw SyncException(L10n.string(R.string.sync_unexpected))
             }
         } catch (e: SyncException) {
             throw e
@@ -56,9 +56,9 @@ class HttpSyncApi : SyncApi {
         } catch (e: NoRouteToHostException) {
             throw SyncException(OFFLINE, offline = true)
         } catch (e: SocketTimeoutException) {
-            throw SyncException("Le serveur ne répond pas (délai dépassé)", offline = true)
+            throw SyncException(L10n.string(R.string.sync_timeout), offline = true)
         } catch (e: IOException) {
-            throw SyncException("Erreur réseau : ${e.message ?: e.javaClass.simpleName}")
+            throw SyncException(L10n.string(R.string.sync_network_error, e.message ?: e.javaClass.simpleName))
         } finally {
             conn.disconnect()
         }

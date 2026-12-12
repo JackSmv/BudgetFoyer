@@ -1,5 +1,7 @@
 package com.foyer.budget.ui.dashboard
 
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.CategoryIconDot
 import com.foyer.budget.ui.components.subColor
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +72,7 @@ fun DashboardScreen(
     val savings by viewModel.savings.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Budget Foyer", "Tableau de bord")
+        ScreenHeader(stringResource(R.string.app_name), stringResource(R.string.dashboard))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item { MonthSelector(s.month, viewModel::selectMonth) }
             item { HeroSummaryCard(s, savings = savings) }
@@ -79,8 +81,8 @@ fun DashboardScreen(
             item { CategoryShareCard(s) }
             item { SubCategoryShareCard(s) }
             item {
-                SectionCard(title = "Dernières opérations", action = { TextButton(onClick = onSeeAll) { Text("Tout voir") } }) {
-                    if (s.transactions.isEmpty()) EmptyState("Aucune opération ce mois-ci.\nAppuyez sur + pour en ajouter une.")
+                SectionCard(title = stringResource(R.string.latest_transactions), action = { TextButton(onClick = onSeeAll) { Text(stringResource(R.string.see_all)) } }) {
+                    if (s.transactions.isEmpty()) EmptyState(stringResource(R.string.no_transaction_month_add))
                     Column {
                         s.transactions.take(5).forEach { item ->
                             Box(Modifier.layout { m, c ->
@@ -102,12 +104,12 @@ fun DashboardScreen(
 @Composable
 private fun FixedVariableCard(s: MonthSummary) {
     if (s.expenseCents == 0L) return
-    SectionCard(title = "Charges fixes / variables") {
+    SectionCard(title = stringResource(R.string.fixed_variable_expenses)) {
         SplitBar(listOf(DustyBlue to s.fixedCents, Mustard to s.variableCents))
         Spacer(Modifier.height(12.dp))
         Row(Modifier, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            KindStat("Charges fixes", s.fixedCents, s.expenseCents, DustyBlue)
-            KindStat("Charges variables", s.variableCents, s.expenseCents, Mustard)
+            KindStat(stringResource(R.string.fixed_expenses), s.fixedCents, s.expenseCents, DustyBlue)
+            KindStat(stringResource(R.string.variable_expenses), s.variableCents, s.expenseCents, Mustard)
         }
     }
 }
@@ -120,7 +122,7 @@ private fun KindStat(label: String, value: Long, total: Long, color: androidx.co
             Spacer(Modifier.width(6.dp))
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("${percent(value, total)} %", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.percent_value, percent(value, total)), style = MaterialTheme.typography.titleLarge)
         Text(formatMoney(value), style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -128,9 +130,9 @@ private fun KindStat(label: String, value: Long, total: Long, color: androidx.co
 @Composable
 private fun CategoryShareCard(s: MonthSummary) {
     val lines = s.expenseLines.filter { it.totalCents > 0 }.sortedByDescending { it.totalCents }
-    SectionCard(title = "Dépenses par catégorie (%)") {
+    SectionCard(title = stringResource(R.string.expenses_by_category_pct)) {
         if (lines.isEmpty()) {
-            EmptyState("Pas encore de dépenses ce mois-ci.")
+            EmptyState(stringResource(R.string.no_expense_month))
             return@SectionCard
         }
         var selected by remember(lines) { mutableStateOf<Int?>(null) }
@@ -144,11 +146,11 @@ private fun CategoryShareCard(s: MonthSummary) {
                     val sel = selected?.let(lines::getOrNull)
                     Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            sel?.name ?: "Total", style = MaterialTheme.typography.labelSmall,
+                            sel?.name ?: stringResource(R.string.total), style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            sel?.let { "${percent(it.totalCents, s.expenseCents)} %" } ?: formatMoney(s.expenseCents),
+                            sel?.let { stringResource(R.string.percent_value, percent(it.totalCents, s.expenseCents)) } ?: formatMoney(s.expenseCents),
                             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                         )
                     }
@@ -172,7 +174,7 @@ private fun CategoryShareCard(s: MonthSummary) {
                                 c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 fontWeight = if (selected == i) FontWeight.Bold else null,
                             )
-                            Text("${percent(c.totalCents, s.expenseCents)} %", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.percent_value, percent(c.totalCents, s.expenseCents)), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -188,9 +190,9 @@ private fun SubCategoryShareCard(s: MonthSummary) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     val visible = if (showAll) subs else subs.take(8)
     SectionCard(
-        title = "Dépenses par sous-catégorie (%)",
+        title = stringResource(R.string.expenses_by_subcategory_pct),
         action = if (subs.size > 8) {
-            { TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Réduire" else "Tout (${subs.size})") } }
+            { TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) stringResource(R.string.collapse) else stringResource(R.string.all_n, subs.size)) } }
         } else null,
     ) {
         visible.forEach { (cat, sub) ->
