@@ -135,6 +135,7 @@
     <string name="help">Fanampiana</string>
     <string name="hide_evolution">Afeno ny fivoarana</string>
     <string name="hide_unallocated">Afeno ny zana-tsokajy tsy misy vola natokana</string>
+    <string name="hide_unallocated_categories">Afeno ny sokajy tsy misy vola natokana</string>
     <string name="household_members">Mpikambana ao an-tokantrano</string>
     <string name="icon_label">Sary (ampiasain\'ny zana-tsokajiny rehetra)</string>
     <string name="income">Fidiram-bola</string>
@@ -256,6 +257,7 @@
     <string name="shared_sheet_stop_help">\n\nAvelao ho banga ny URL hampitsaharana ny fampitoviana.</string>
     <string name="show_evolution">Jereo ny fivoarana isam-bolana</string>
     <string name="show_unallocated">Asehoy ny zana-tsokajy %1$d tsy misy vola natokana</string>
+    <string name="show_unallocated_categories">Asehoy ny sokajy %1$d tsy misy vola natokana</string>
     <string name="spent">Lany</string>
     <string name="spent_of_budget">%1$s / %2$s</string>
     <string name="spent_period">Lany (fe-potoana)</string>

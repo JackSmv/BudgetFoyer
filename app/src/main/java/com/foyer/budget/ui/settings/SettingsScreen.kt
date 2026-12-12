@@ -408,7 +408,7 @@ private fun SubCategoryDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial.id == 0L) R.string.new_subcategory else R.string.edit_subcategory)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.item)) }, singleLine = true)
                 SelectorField(stringResource(R.string.category), categoryId, options, { categoryId = it })
                 if (type == TransactionType.EXPENSE) {

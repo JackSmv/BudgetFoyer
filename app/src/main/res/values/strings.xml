@@ -136,6 +136,7 @@
     <string name="help">Help</string>
     <string name="hide_evolution">Hide the evolution</string>
     <string name="hide_unallocated">Hide unallocated sub-categories</string>
+    <string name="hide_unallocated_categories">Hide unallocated categories</string>
     <string name="household_members">Household members</string>
     <string name="icon_label">Icon (used by all its sub-categories)</string>
     <string name="income">Income</string>
@@ -257,6 +258,7 @@
     <string name="shared_sheet_stop_help">\n\nLeave the URL empty to stop syncing.</string>
     <string name="show_evolution">Show the month-by-month evolution</string>
     <string name="show_unallocated">Show %1$d unallocated sub-category(ies)</string>
+    <string name="show_unallocated_categories">Show %1$d unallocated category(ies)</string>
     <string name="spent">Spent</string>
     <string name="spent_of_budget">%1$s / %2$s</string>
     <string name="spent_period">Spent (period)</string>

@@ -5,6 +5,8 @@ import com.foyer.budget.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -115,7 +117,9 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
         NavHost(
             navController = navController,
             startDestination = TopLevel.Dashboard.route,
-            modifier = Modifier.padding(padding),
+            // Shrink every page above the soft keyboard so the focused field scrolls into view
+            // (edge-to-edge makes adjustResize a no-op, so the IME inset is applied here).
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
         ) {
             // Every page (except the edit form): pull down at the very top to refresh the data.
             composable(TopLevel.Dashboard.route) {
