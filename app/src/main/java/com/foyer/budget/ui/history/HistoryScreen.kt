@@ -1,5 +1,7 @@
 package com.foyer.budget.ui.history
 
+import com.foyer.budget.ui.components.chartLinkTarget
+import com.foyer.budget.ui.components.LinkedChartArea
 import com.foyer.budget.ui.components.SavingsCumulCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -109,6 +111,7 @@ fun HistoryScreen(
                         LegendItem(DustyBlueDeep, "Solde")
                     }
                     Spacer(Modifier.height(12.dp))
+                    LinkedChartArea { link ->
                     BarChart(
                         labels = months.map { it.month.shortLabel() },
                         series = listOf(
@@ -120,10 +123,11 @@ fun HistoryScreen(
                         selectedIndex = selIndex,
                         onSelect = { selected = it },
                         height = 220.dp,
+                        link = link,
                     )
                     if (sel != null) {
                         Spacer(Modifier.height(12.dp))
-                        Text(sel.month.label(), style = MaterialTheme.typography.titleSmall)
+                        Text(sel.month.label(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.chartLinkTarget(link, selIndex ?: -1))
                         AmountLine("Revenus", sel.incomeCents)
                         AmountLine("Dépenses", sel.expenseCents)
                         if (sel.preConsumedCents > 0) AmountLine("dont déjà consommé", sel.preConsumedCents, PreConsumedColor)
@@ -132,6 +136,7 @@ fun HistoryScreen(
                         FilledTonalButton(onClick = { openMonth(sel.month) }, modifier = Modifier.fillMaxWidth()) {
                             Text("Voir la vue globale de ce mois")
                         }
+                    }
                     }
                 }
             }

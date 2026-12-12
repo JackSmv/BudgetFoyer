@@ -169,6 +169,14 @@ fun EditTransactionScreen(
                 form.amountCents?.takeIf { it > 0 }?.let {
                     Text(formatMoney(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, start = 4.dp))
                 }
+                OutlinedTextField(
+                    value = form.note,
+                    onValueChange = { v -> viewModel.update { it.copy(note = v) } },
+                    label = { Text("Description (facultatif)") },
+                    minLines = 2,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
             }
 
             SectionCard(title = if (isExpense) "Type de charge et intitulé" else "Intitulé") {
@@ -258,17 +266,6 @@ fun EditTransactionScreen(
                         }
                     }
                 }
-            }
-
-            SectionCard {
-                OutlinedTextField(
-                    value = form.note,
-                    onValueChange = { v -> viewModel.update { it.copy(note = v) } },
-                    label = { Text("Description (facultatif)") },
-                    minLines = 2,
-                    maxLines = 6,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
 
             if (form.canBeDraft) {

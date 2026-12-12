@@ -22,6 +22,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import com.foyer.budget.ui.components.LinkedChartArea
+import com.foyer.budget.ui.components.chartLinkTarget
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -126,22 +133,47 @@ private fun CategoryShareCard(s: MonthSummary) {
             EmptyState("Pas encore de dépenses ce mois-ci.")
             return@SectionCard
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(contentAlignment = Alignment.Center) {
-                DonutChart(lines.map { it.colorArgb.toColor() to it.totalCents }, Modifier.size(140.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Total", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatMoney(s.expenseCents), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        var selected by remember(lines) { mutableStateOf<Int?>(null) }
+        LinkedChartArea { link ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(contentAlignment = Alignment.Center) {
+                    DonutChart(
+                        lines.map { it.colorArgb.toColor() to it.totalCents }, Modifier.size(140.dp),
+                        selectedIndex = selected, onSelect = { selected = it }, link = link,
+                    )
+                    val sel = selected?.let(lines::getOrNull)
+                    Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            sel?.name ?: "Total", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            sel?.let { "${percent(it.totalCents, s.expenseCents)} %" } ?: formatMoney(s.expenseCents),
+                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
-            }
-            Spacer(Modifier.width(18.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                lines.forEach { c ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CategoryIconDot(c.icon, c.colorArgb.toColor(), 16.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${percent(c.totalCents, s.expenseCents)} %", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(18.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    lines.forEachIndexed { i, c ->
+                        val color = c.colorArgb.toColor()
+                        Row(
+                            Modifier
+                                .chartLinkTarget(link, i)
+                                .clip(MaterialTheme.shapes.small)
+                                .then(if (selected == i) Modifier.background(color.copy(alpha = 0.16f)) else Modifier)
+                                .clickable { selected = if (selected == i) null else i }
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CategoryIconDot(c.icon, color, 16.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (selected == i) FontWeight.Bold else null,
+                            )
+                            Text("${percent(c.totalCents, s.expenseCents)} %", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

@@ -25,7 +25,12 @@ data class SubLine(
     val budgetCents: Long?,
     /** Plafond complet (description, conflit) quand il existe. */
     val budget: Budget? = null,
-)
+) {
+    /** Reste de l'allocation (null sans budget, jamais négatif). */
+    val remainingCents: Long? get() = budgetCents?.let { (it - spentCents).coerceAtLeast(0) }
+    /** Plafond dépassé (une épargne budgétée est une allocation, pas un plafond). */
+    val isOverBudget: Boolean get() = budgetCents != null && sub?.isSavings != true && spentCents > budgetCents
+}
 
 data class CategoryLine(
     val category: Category?,
@@ -136,4 +141,24 @@ fun buildMonthSummary(
         expenseLines = linesFor(CategoryKind.expenseKinds, uncategorizedExpense),
         transactions = transactions,
     )
+}
+
+/** Niveau de consommation d'un budget, qui donne la couleur de sa barre de progression. */
+enum class BudgetUsage {
+    /** Moins de 60 % consommé (vert). */
+    LOW,
+    /** De 60 % à moins de 90 % (jaune). */
+    MEDIUM,
+    /** De 90 % à 100 % inclus (bleu). */
+    HIGH,
+    /** Dépassement (rouge). */
+    OVER,
+}
+
+fun budgetUsage(spentCents: Long, budgetCents: Long): BudgetUsage = when {
+    spentCents > budgetCents -> BudgetUsage.OVER
+    budgetCents <= 0 -> BudgetUsage.LOW
+    spentCents * 100 < budgetCents * 60 -> BudgetUsage.LOW
+    spentCents * 100 < budgetCents * 90 -> BudgetUsage.MEDIUM
+    else -> BudgetUsage.HIGH
 }

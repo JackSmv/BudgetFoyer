@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -107,6 +109,39 @@ private fun GroupHeader(title: String, totalCents: Long, caption: String? = null
             caption?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Text(formatMoney(totalCents, signed = true), style = MaterialTheme.typography.labelLarge, color = balanceColor(totalCents), fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/**
+ * En-tête d'une catégorie dans le regroupement par catégorie : bandeau teinté de sa couleur,
+ * séparé du groupe précédent par un espace et un trait, pour bien distinguer les catégories.
+ */
+@Composable
+private fun CategoryGroupHeader(title: String, totalCents: Long, caption: String, color: Color, icon: String?, first: Boolean) {
+    Column(Modifier.fillMaxWidth()) {
+        if (!first) {
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 2.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .background(color.copy(alpha = 0.16f))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(4.dp).height(32.dp).clip(MaterialTheme.shapes.small).background(color))
+            Spacer(Modifier.width(8.dp))
+            CategoryIconBadge(icon, color, 30.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(formatMoney(totalCents, signed = true), style = MaterialTheme.typography.titleSmall, color = balanceColor(totalCents), fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -278,15 +313,16 @@ fun TransactionsScreen(
                     }
                     row(items)
                 }
-                Grouping.CATEGORY -> state.groups.forEach { g ->
+                Grouping.CATEGORY -> state.groups.forEachIndexed { i, g ->
                     item(key = "c${g.categoryId}") {
-                        GroupHeader(
+                        CategoryGroupHeader(
                             title = g.name,
                             totalCents = g.totalCents,
                             caption = "${g.items.size} opération(s) · " +
                                 "${percent(g.items.sumOf { it.transaction.amountCents }, state.items.sumOf { it.transaction.amountCents })} %",
                             color = g.colorArgb.toColor(),
                             icon = g.icon,
+                            first = i == 0,
                         )
                     }
                     row(g.items)
