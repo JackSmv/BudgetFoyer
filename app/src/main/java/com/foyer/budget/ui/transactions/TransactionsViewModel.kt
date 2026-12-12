@@ -28,22 +28,22 @@ enum class TypeFilter(val label: String) {
 
 enum class Grouping(val label: String) { DAY("Par jour"), CATEGORY("Par catégorie") }
 
-/** Filtre « Sans catégorie » dans le choix de catégorie. */
+/** "Sans catégorie" filter in the category choice. */
 const val NO_CATEGORY = -1L
 
 data class OperationFilters(
     val type: TypeFilter = TypeFilter.ALL,
     val query: String = "",
-    /** Rechercher dans tous les mois plutôt que dans le mois affiché. */
+    /** Search across all months rather than the displayed month. */
     val allMonths: Boolean = false,
-    /** null : toutes ; [NO_CATEGORY] : sans catégorie ; sinon id de la catégorie. */
+    /** null: all; [NO_CATEGORY]: uncategorized; otherwise the category id. */
     val categoryId: Long? = null,
     val grouping: Grouping = Grouping.DAY,
 ) {
     val searchesAllMonths get() = allMonths && query.isNotBlank()
 }
 
-/** Opérations d'une catégorie (regroupement « Par catégorie »). */
+/** Transactions of one category ("Par catégorie" grouping). */
 data class CategoryGroup(
     val categoryId: Long?,
     val name: String,
@@ -54,7 +54,7 @@ data class CategoryGroup(
     val totalCents get() = items.sumOf { it.signedCents }
 }
 
-/** Effet sur le solde du mois (0 pour une dépense d'une épargne budgétée). */
+/** Effect on the month balance (0 for spending from budgeted savings). */
 val TransactionDetails.signedCents: Long
     get() = when {
         fromSavingsBudget -> 0
@@ -66,9 +66,9 @@ data class TransactionsUiState(
     val month: YearMonth = YearMonth.now(),
     val filters: OperationFilters = OperationFilters(),
     val items: List<TransactionDetails> = emptyList(),
-    /** Brouillons de tous les mois (non comptabilisés). */
+    /** Drafts from all months (not posted). */
     val drafts: List<TransactionDetails> = emptyList(),
-    /** Catégories proposées dans le filtre (selon le type choisi). */
+    /** Categories offered in the filter (depending on the chosen type). */
     val categories: List<Category> = emptyList(),
 ) {
     val filter get() = filters.type
@@ -126,12 +126,12 @@ class TransactionsViewModel(private val repo: BudgetRepository) : ViewModel() {
     fun setGrouping(g: Grouping) = filters.update { it.copy(grouping = g) }
 
     private val _alert = MutableStateFlow<Pair<Long, BudgetAlert>?>(null)
-    /** Alerte de plafond à confirmer avant de comptabiliser un brouillon (id du brouillon, alerte). */
+    /** Limit alert to confirm before posting a draft (draft id, alert). */
     val alert: StateFlow<Pair<Long, BudgetAlert>?> = _alert.asStateFlow()
 
     fun dismissAlert() { _alert.value = null }
 
-    /** Comptabilise un brouillon, après alerte si le budget de l'intitulé est presque atteint ou dépassé. */
+    /** Posts a draft, after an alert if the sub-category's budget is almost reached or exceeded. */
     fun post(draft: TransactionDetails, force: Boolean = false) = viewModelScope.launch {
         val t = draft.transaction
         if (!force && t.type == TransactionType.EXPENSE && t.subCategoryId != null) {

@@ -14,7 +14,7 @@ import androidx.work.WorkerParameters
 import com.foyer.budget.BudgetApplication
 import java.util.concurrent.TimeUnit
 
-/** Tâche de fond : s'exécute dès qu'internet est disponible, et réessaie en cas d'échec. */
+/** Background task: runs as soon as internet is available, and retries on failure. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val repo = (applicationContext as BudgetApplication).repository
@@ -28,7 +28,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 object SyncScheduler {
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** Demande une synchronisation rapide (regroupe les saisies faites en quelques secondes). */
+    /** Requests a quick sync (groups entries made within a few seconds). */
     fun requestSync(context: Context, delaySeconds: Long = 3) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(online)
@@ -38,7 +38,7 @@ object SyncScheduler {
         WorkManager.getInstance(context).enqueueUniqueWork("sync-now", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
-    /** Synchronisation régulière pour recevoir les modifications des autres appareils. */
+    /** Periodic sync to receive changes from other devices. */
     fun schedulePeriodic(context: Context) {
         val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).setConstraints(online).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork("sync-periodic", ExistingPeriodicWorkPolicy.KEEP, request)

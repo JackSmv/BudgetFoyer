@@ -1,5 +1,6 @@
 package com.foyer.budget.ui.transactions
 
+import com.foyer.budget.ui.components.InfoHint
 import com.foyer.budget.ui.components.CategoryIconDot
 import com.foyer.budget.ui.components.CategoryIconBadge
 import com.foyer.budget.data.SubCategory
@@ -224,15 +225,15 @@ fun EditTransactionScreen(
                 ) {
                     Icon(Icons.Outlined.HourglassBottom, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             if (isExpense) "Déjà consommé" else "Salaire anticipé",
                             fontWeight = FontWeight.SemiBold,
                         )
-                        Text(
+                        InfoHint(
                             if (isExpense) "Dépense payée avec le salaire du mois suivant : elle sera déduite de ce salaire."
                             else "Revenu reçu en avance, destiné au budget du mois suivant.",
-                            style = MaterialTheme.typography.bodySmall,
+                            title = if (isExpense) "Déjà consommé" else "Salaire anticipé",
                         )
                     }
                     Switch(checked = form.nextMonth, onCheckedChange = { v -> viewModel.update { it.copy(nextMonth = v) } })
@@ -270,9 +271,15 @@ fun EditTransactionScreen(
 
             if (form.canBeDraft) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    InfoHint(
+                        "Un brouillon reste visible dans Opérations mais n'entre ni dans les totaux ni dans les budgets " +
+                            "tant qu'il n'est pas comptabilisé.",
+                        title = "Brouillon",
+                    )
                     OutlinedButton(
                         onClick = { viewModel.save(onDone, asDraft = true) },
                         enabled = form.isValid,
@@ -293,13 +300,6 @@ fun EditTransactionScreen(
                         Text("Comptabiliser", style = MaterialTheme.typography.titleSmall)
                     }
                 }
-                Text(
-                    "Un brouillon reste visible dans Opérations mais n'entre ni dans les totaux ni dans les budgets " +
-                        "tant qu'il n'est pas comptabilisé.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
             } else {
                 Button(
                     onClick = { viewModel.save(onDone) },
@@ -362,8 +362,8 @@ fun EditTransactionScreen(
 }
 
 /**
- * Menu déroulant des intitulés : regroupés sous leur catégorie (icône et couleur), avec recherche en tapant.
- * Choisir un intitulé sélectionne aussi sa catégorie ; une catégorie sans intitulé se choisit telle quelle.
+ * Sub-category dropdown: grouped under their category (icon and color), with type-to-search.
+ * Choosing a sub-category also selects its category; a category without sub-categories is chosen as is.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -414,7 +414,7 @@ private fun SubCategoryDropdown(
                 }
                 val categoryMatches = q.isEmpty() || normalizeSearch(c.name).contains(q)
                 if (subs.isEmpty() && !(subsOf(c.id).isEmpty() && categoryMatches)) return@forEach
-                // En-tête de catégorie.
+                // Category header.
                 Row(
                     Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,

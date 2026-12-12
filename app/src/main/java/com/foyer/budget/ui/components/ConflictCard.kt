@@ -36,10 +36,10 @@ import java.util.Locale
 
 private val versionTime = DateTimeFormatter.ofPattern("d MMM à HH:mm", Locale.FRANCE)
 
-/** Couleur du badge « Conflit ». */
+/** Color of the "Conflit" badge. */
 val ConflictColor = Color(0xFFC0392B)
 
-/** Badge « Conflit » (« Conflit ×2 » s'il y en a eu plusieurs). */
+/** "Conflit" badge ("Conflit ×2" when there were several). */
 @Composable
 fun ConflictTag(count: Int) {
     if (count <= 0) return
@@ -47,8 +47,8 @@ fun ConflictTag(count: Int) {
 }
 
 /**
- * Explique un conflit fusionné (montants additionnés, descriptions réunies) et permet de le rectifier :
- * garder une des versions, ou conserver les valeurs actuelles.
+ * Explains a merged conflict (amounts added up, descriptions combined) and lets the user fix it:
+ * keep one of the versions, or keep the current values.
  */
 @Composable
 fun ConflictCard(
@@ -60,7 +60,7 @@ fun ConflictCard(
     onMarkResolved: () -> Unit,
     modifier: Modifier = Modifier,
     amountLabel: String = "Montant",
-    /** Faux dans une boîte de dialogue, qui a déjà ses propres marges. */
+    /** False inside a dialog, which already has its own margins. */
     outerPadding: Boolean = true,
 ) {
     if (versions.isEmpty() && !resolved && count == 0) return
@@ -84,17 +84,19 @@ fun ConflictCard(
                     else if (count > 1) "$count conflits de synchronisation" else "Conflit de synchronisation",
                     style = MaterialTheme.typography.titleSmall,
                     color = if (resolved) Positive else ConflictColor,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (!resolved) {
+                    InfoHint(
+                        "Plusieurs appareils ont modifié cette ligne sans s'être synchronisés. Les montants ont été " +
+                            "additionnés" + (mergedAmountCents?.let { " (${formatMoney(it)})" } ?: "") +
+                            " et les descriptions réunies avec leurs auteurs. Choisissez la bonne version, " +
+                            "ou corrigez puis marquez comme résolu.",
+                        title = "Conflit de synchronisation",
+                    )
+                }
             }
             if (!resolved) {
-                Text(
-                    "Plusieurs appareils ont modifié cette ligne sans s'être synchronisés. Les montants ont été " +
-                        "additionnés" + (mergedAmountCents?.let { " (${formatMoney(it)})" } ?: "") +
-                        " et les descriptions réunies avec leurs auteurs. Choisissez la bonne version, " +
-                        "ou corrigez puis marquez comme résolu.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 versions.forEachIndexed { i, v ->
                     if (i > 0) HorizontalDivider()
                     Row(verticalAlignment = Alignment.CenterVertically) {

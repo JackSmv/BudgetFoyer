@@ -93,7 +93,7 @@ private fun selectedChipColors() = FilterChipDefaults.filterChipColors(
     selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondary,
 )
 
-/** En-tête d'un groupe (jour ou catégorie) avec son total. */
+/** Header of a group (day or category) with its total. */
 @Composable
 private fun GroupHeader(title: String, totalCents: Long, caption: String? = null, color: Color? = null, icon: String? = null) {
     Row(
@@ -113,8 +113,8 @@ private fun GroupHeader(title: String, totalCents: Long, caption: String? = null
 }
 
 /**
- * En-tête d'une catégorie dans le regroupement par catégorie : bandeau teinté de sa couleur,
- * séparé du groupe précédent par un espace et un trait, pour bien distinguer les catégories.
+ * Header of a category when grouping by category: banner tinted with its color,
+ * separated from the previous group by a gap and a line, to tell categories apart.
  */
 @Composable
 private fun CategoryGroupHeader(title: String, totalCents: Long, caption: String, color: Color, icon: String?, first: Boolean) {
@@ -145,7 +145,7 @@ private fun CategoryGroupHeader(title: String, totalCents: Long, caption: String
     }
 }
 
-/** Choix d'une catégorie (ou toutes / sans catégorie) dans un menu. */
+/** Choice of a category (or all / uncategorized) in a menu. */
 @Composable
 private fun CategoryFilterChip(categories: List<Category>, selected: Long?, onSelect: (Long?) -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -209,6 +209,7 @@ fun TransactionsScreen(
             "Opérations",
             "${state.items.size} opération(s) · ${formatMoney(state.totalCents, signed = true)}" +
                 if (f.searchesAllMonths) " · tous les mois" else "",
+            info = "Glissez une opération vers la gauche pour la supprimer. Touchez-la pour la modifier.",
         ) {
             IconButton(onClick = {
                 if (searchOpen) viewModel.setQuery("")
@@ -288,14 +289,6 @@ fun TransactionsScreen(
                     else "Aucune opération comptabilisée ce mois-ci."
                 )
             }
-            else item(key = "hint") {
-                Text(
-                    "Glissez une opération vers la gauche pour la supprimer.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, top = 6.dp),
-                )
-            }
             val row: LazyListScope.(List<TransactionDetails>) -> Unit = { list ->
                 items(list, key = { it.transaction.id }) { item ->
                     SwipeToDelete(onDelete = { confirmDelete = item }) {
@@ -353,7 +346,7 @@ fun TransactionsScreen(
     }
 }
 
-/** Brouillons de tous les mois, avec leurs actions. Ils n'entrent pas dans les totaux. */
+/** Drafts from all months, with their actions. They do not count in totals. */
 @Composable
 private fun DraftsCard(
     drafts: List<TransactionDetails>,
@@ -361,15 +354,13 @@ private fun DraftsCard(
     onPost: (TransactionDetails) -> Unit,
     onDelete: (TransactionDetails) -> Unit,
 ) {
-    SectionCard(title = "Brouillons (${drafts.size}) · non comptabilisés") {
-        Text(
-            "Ils n'entrent ni dans les totaux ni dans les budgets tant qu'ils ne sont pas comptabilisés.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    SectionCard(
+        title = "Brouillons (${drafts.size}) · non comptabilisés",
+        info = "Les brouillons n'entrent ni dans les totaux ni dans les budgets tant qu'ils ne sont pas comptabilisés.",
+    ) {
         drafts.forEachIndexed { i, d ->
             if (i > 0) HorizontalDivider(Modifier.padding(vertical = 2.dp))
-            // Annule la marge intérieure de la carte pour aligner la ligne sur les autres listes.
+            // Cancels the card's inner padding to align the row with the other lists.
             Column(Modifier.layout { m, c ->
                 val extra = 36.dp.roundToPx()
                 val p = m.measure(c.copy(maxWidth = c.maxWidth + extra, minWidth = c.minWidth + extra))
@@ -393,7 +384,7 @@ private fun DraftsCard(
     }
 }
 
-/** Glisser vers la gauche affiche la demande de confirmation de suppression (la ligne revient en place). */
+/** Swiping left shows the deletion confirmation (the row returns to its place). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {

@@ -35,7 +35,7 @@ import com.foyer.budget.data.SavingsOverview
 import com.foyer.budget.ui.theme.Negative
 import java.time.YearMonth
 
-/** Couleur des épargnes (vert sauge soutenu, distinct des revenus et des dépenses). */
+/** Savings color (deep sage green, distinct from income and expenses). */
 val SavingsColor = Color(0xFF3F8F6B)
 private val SavingsLight = Color(0xFFBFE8D2)
 
@@ -44,12 +44,12 @@ fun SavingsTag() = Tag("Épargne", SavingsColor.copy(alpha = 0.14f), SavingsColo
 
 private fun SavingsLine.color() = subCategoryColor(category?.colorArgb, index)
 
-/** Couleur des dépenses d'une épargne. */
+/** Color of a fund's spending. */
 val SavingsSpentColor = Color(0xFFD9822B)
 
 /**
- * Bloc « Soldes des épargnes » de la carte du haut (Accueil) : uniquement le solde de chaque épargne
- * à la fin du mois affiché. Les épargnes ne sont pas additionnées entre elles.
+ * "Soldes des épargnes" block of the top card (Home): only each fund's balance
+ * at the end of the displayed month. Funds are not added together.
  */
 @Composable
 fun HeroSavingsBlock(savings: SavingsOverview, month: YearMonth) {
@@ -87,7 +87,7 @@ fun HeroSavingsBlock(savings: SavingsOverview, month: YearMonth) {
     }
 }
 
-/** En-tête d'une épargne : icône, nom, catégorie, et son solde. */
+/** Header of a savings fund: icon, name, category, and its balance. */
 @Composable
 private fun FundHeader(l: SavingsLine, balance: Long, balanceLabel: String) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -127,7 +127,7 @@ private const val SAVINGS_RULE =
         "de l'épargne seulement. Sans budget, une opération sur l'intitulé d'épargne vaut allocation. " +
         "Chaque épargne a son propre solde."
 
-/** Évolution d'une épargne mois par mois : alloué, dépensé et courbe du solde. */
+/** Month-by-month evolution of a fund: allocated, spent and balance line. */
 @Composable
 fun FundChart(savings: SavingsOverview, l: SavingsLine, months: List<YearMonth> = savings.monthsOf(l.id)) {
     if (months.isEmpty()) {
@@ -166,15 +166,14 @@ fun FundChart(savings: SavingsOverview, l: SavingsLine, months: List<YearMonth> 
     }
 }
 
-/** Vue globale › Tous les mois : chaque épargne avec son solde, ses allocations et ses dépenses cumulées. */
+/** Overview › All months: each fund with its balance, cumulative allocations and spending. */
 @Composable
 fun SavingsCumulCard(savings: SavingsOverview) {
-    SectionCard(title = "Cumul des épargnes") {
+    SectionCard(title = "Cumul des épargnes", info = SAVINGS_RULE) {
         if (!savings.isEnabled) {
             Text(NO_SAVINGS_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SectionCard
         }
-        Text(SAVINGS_RULE, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         var chartFund by remember { mutableStateOf<Long?>(null) }
         savings.lines.forEachIndexed { i, l ->
             if (i > 0) HorizontalDivider(Modifier.padding(top = 6.dp))
@@ -190,10 +189,10 @@ fun SavingsCumulCard(savings: SavingsOverview) {
     }
 }
 
-/** Vue globale › Par mois : pour chaque épargne, alloué et dépensé ce mois-ci, et solde à la fin du mois. */
+/** Overview › By month: for each fund, allocated and spent this month, and balance at month end. */
 @Composable
 fun SavingsMonthCard(savings: SavingsOverview, month: YearMonth) {
-    SectionCard(title = "Épargnes") {
+    SectionCard(title = "Épargnes", info = SAVINGS_RULE) {
         if (!savings.isEnabled) {
             Text(NO_SAVINGS_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SectionCard
@@ -203,6 +202,5 @@ fun SavingsMonthCard(savings: SavingsOverview, month: YearMonth) {
             FundHeader(l, savings.balance(l.id, month), "solde à fin ${month.shortLabel()}")
             FundFlows(savings.allocatedIn(l.id, month), savings.spentIn(l.id, month), "Alloué ce mois", "Dépensé ce mois")
         }
-        Text(SAVINGS_RULE, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
     }
 }

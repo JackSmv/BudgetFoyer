@@ -1,5 +1,6 @@
 package com.foyer.budget.ui.analytics
 
+import com.foyer.budget.ui.components.InfoHint
 import com.foyer.budget.ui.components.percent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.width
@@ -142,13 +143,13 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                         }
                         Spacer(Modifier.height(14.dp))
                         FundChart(state.savings, fund, state.months)
-                        Text(
-                            "Allocations : opérations sur l'intitulé « ${fund.sub.name} » (déduites du solde du mois). " +
-                                "Dépenses : opérations saisies sur cette épargne les mois où elle est budgétée (déduites de l'épargne).",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            InfoHint(
+                                "Allocations : opérations sur l'intitulé « ${fund.sub.name} » (déduites du solde du mois). " +
+                                    "Dépenses : opérations saisies sur cette épargne les mois où elle est budgétée (déduites de l'épargne).",
+                                title = fund.sub.name,
+                            )
+                        }
                         return@SectionCard
                     }
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -190,6 +191,8 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                             sel.categoryId == null -> "Répartition par catégorie"
                             else -> "Répartition par sous-catégorie"
                         },
+                        info = if (savingsMode) "Touchez l'anneau pour repérer une dépense."
+                            else "Touchez l'anneau pour repérer une ligne, une ligne pour voir son évolution.",
                     ) {
                         if (state.breakdown.isEmpty()) {
                             EmptyState(if (savingsMode) "Aucune dépense sur cette épargne sur la période." else "Aucune donnée sur la période.")
@@ -215,12 +218,6 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
-                            Text(
-                                if (savingsMode) "Touchez l'anneau pour repérer une dépense."
-                                else "Touchez l'anneau pour repérer une ligne, une ligne pour voir son évolution.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                             state.breakdown.forEachIndexed { i, b ->
                                 val drillable = !savingsMode && (if (sel.categoryId == null) b.categoryId != null else b.subCategoryId != null)
                                 PercentBarRow(

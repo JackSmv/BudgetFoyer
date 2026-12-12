@@ -54,8 +54,8 @@ import com.foyer.budget.ui.components.toColor
 import com.foyer.budget.ui.theme.Negative
 
 /**
- * Contenu complet d'un mois (revenus − dépenses − solde, budgets, détail par catégorie, opérations),
- * affiché dans la Vue globale en mode « Par mois ».
+ * Full content of a month (income − expenses − balance, budgets, detail per category, transactions),
+ * shown in the Overview in "By month" mode.
  */
 fun LazyListScope.monthDetailItems(s: MonthSummary, onEdit: (Long) -> Unit, savings: SavingsOverview) {
     item(key = "hero") { HeroSummaryCard(s) }
@@ -88,14 +88,14 @@ fun LazyListScope.monthDetailItems(s: MonthSummary, onEdit: (Long) -> Unit, savi
 }
 
 /**
- * Flux du mois jour par jour : revenus et dépenses de chaque jour, et solde cumulé.
- * « Avant » regroupe ce qui a été payé ou reçu avant le 1er (déjà consommé, salaire anticipé).
+ * Day-by-day flow of the month: income and expenses of each day, and cumulative balance.
+ * "Avant" groups what was paid or received before the 1st (already consumed, early salary).
  */
 @Composable
 private fun DailyFlowCard(s: MonthSummary) {
     val first = s.month.atDay(1)
     val days = s.month.lengthOfMonth()
-    // Les dépenses déduites d'une épargne ne touchent pas le solde du mois.
+    // Expenses deducted from savings do not affect the month balance.
     val txs = s.transactions.filter { !it.fromSavingsBudget }.map { it.transaction }
     val hasBefore = txs.any { it.date < first }
     val labels = buildList {
@@ -112,7 +112,7 @@ private fun DailyFlowCard(s: MonthSummary) {
         val i = index(t.date)
         if (t.type == TransactionType.INCOME) income[i] += t.amountCents else expense[i] += t.amountCents
     }
-    // Épargnes budgétées : allouées dès le 1er du mois.
+    // Budgeted savings: allocated from the 1st of the month.
     expense[index(first)] += s.savingsAllocatedCents
     var running = 0L
     val cumulative = labels.indices.map { running += income[it] - expense[it]; running }
@@ -137,7 +137,7 @@ private fun DailyFlowCard(s: MonthSummary) {
                 selectedIndex = selected,
                 onSelect = { selected = it },
                 height = 200.dp,
-                // Mois en cours : afficher jusqu'à aujourd'hui ; mois passé : la fin du mois.
+                // Current month: show up to today; past month: up to the end of the month.
                 scrollToIndex = java.time.LocalDate.now().takeIf { java.time.YearMonth.from(it) == s.month }?.let(::index),
                 link = link,
             )

@@ -4,17 +4,17 @@ import org.json.JSONArray
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-/** Une des versions réunies lors d'un conflit de synchronisation. */
+/** One of the versions merged during a sync conflict. */
 data class ConflictVersion(
     val device: String,
     val atMillis: Long,
-    /** Montant de cette version (null pour une demande de suppression). */
+    /** Amount of this version (null for a deletion request). */
     val amountCents: Long?,
     val description: String,
     val deleted: Boolean,
 )
 
-/** Lit le JSON « conflit_details » produit par le script Google. */
+/** Parses the "conflit_details" JSON produced by the Google script. */
 fun parseConflictVersions(json: String?): List<ConflictVersion> {
     if (json.isNullOrBlank()) return emptyList()
     return runCatching {

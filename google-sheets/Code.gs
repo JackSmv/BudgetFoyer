@@ -1,35 +1,36 @@
 /**
- * Budget Foyer — service de synchronisation (Google Apps Script).
+ * Budget Foyer — sync service (Google Apps Script).
  *
- * Installation : voir google-sheets/README.md.
- * 1. Créez une Google Sheet, puis Extensions > Apps Script, et collez ce fichier.
- * 2. Remplacez SECRET par une phrase secrète (la même sera saisie dans l'application).
- * 3. Déployer > Nouveau déploiement > Application Web :
- *    « Exécuter en tant que : Moi », « Qui a accès : Tout le monde ».
- * 4. Copiez l'URL du déploiement dans l'application (Réglages > Synchronisation).
+ * Setup: see google-sheets/README.md.
+ * 1. Create a Google Sheet, then Extensions > Apps Script, and paste this file.
+ * 2. Replace SECRET with a passphrase (the same one is entered in the app).
+ * 3. Deploy > New deployment > Web app:
+ *    "Execute as: Me", "Who has access: Anyone".
+ * 4. Copy the deployment URL into the app (Réglages > Synchronisation).
  */
 const SECRET = 'CHANGEZ-MOI';
 
-/** Colonnes métier de chaque onglet (après « uid »). */
+/** Business columns of each tab (after "uid"). */
 const TABLES = {
   categories: ['nom', 'type', 'couleur', 'ordre', 'icone'],
   sous_categories: ['categorie_uid', 'categorie', 'nom', 'ordre', 'epargne'],
   membres: ['nom'],
   operations: ['date', 'mois_budgetaire', 'type', 'montant', 'categorie_uid', 'categorie',
     'sous_categorie_uid', 'sous_categorie', 'membre_uid', 'membre', 'deja_consomme', 'note', 'brouillon', 'epargne_uid', 'epargne', 'conflit', 'conflit_details'],
-  budgets: ['sous_categorie_uid', 'sous_categorie', 'mois', 'plafond', 'description', 'conflit', 'conflit_details'],
+  budgets: ['sous_categorie_uid', 'sous_categorie', 'mois', 'plafond', 'description', 'conflit', 'conflit_details',
+    'prix_unitaire', 'quantite'],
 };
 /**
- * Onglets où un conflit (même ligne modifiée sur deux appareils sans synchronisation entre-temps)
- * est fusionné : montants additionnés, descriptions réunies avec leurs auteurs, compteur « conflit ».
+ * Tabs where a conflict (same row modified on two devices without syncing in between)
+ * is merged: amounts added up, descriptions combined with their authors, "conflit" counter.
  */
 const MERGE = {
   operations: { amount: 'montant', text: 'note' },
   budgets: { amount: 'plafond', text: 'description' },
 };
-/** Colonnes de suivi ajoutées à chaque onglet. */
+/** Tracking columns added to each tab. */
 const META = ['supprime', 'maj_ms', 'modifie_le', 'appareil', 'appareil_id', 'rev'];
-/** Colonnes à garder en texte brut (sinon Sheets convertit « 2026-12 » en date). */
+/** Columns kept as plain text (otherwise Sheets converts "2026-12" into a date). */
 const TEXT_COLUMNS = ['uid', 'categorie_uid', 'sous_categorie_uid', 'membre_uid', 'epargne_uid', 'date',
   'mois_budgetaire', 'mois', 'type', 'appareil_id'];
 const JOURNAL = 'journal';
@@ -60,9 +61,9 @@ function doPost(e) {
 }
 
 /**
- * Une synchronisation = 1) appliquer les changements envoyés par l'appareil
- * (la modification la plus récente gagne), 2) renvoyer tout ce qui a changé depuis
- * la dernière synchronisation de cet appareil (curseur « rev »).
+ * One sync = 1) apply the changes sent by the device
+ * (the most recent change wins), 2) return everything that changed since
+ * this device's last sync ("rev" cursor).
  */
 function sync_(req) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -93,8 +94,8 @@ function sync_(req) {
     const get = (row, f) => row[t.col[f]];
     const exDeleted = existing && (get(existing, 'supprime') === true || get(existing, 'supprime') === 'TRUE');
 
-    // Conflit : la ligne a été modifiée par un autre appareil depuis la version que celui-ci connaissait.
-    // baseRev inconnu (0 : ancienne version de l'app, ligne jamais resynchronisée) : pas de fusion.
+    // Conflict: the row was modified by another device since the version this one knew.
+    // Unknown baseRev (0: old app version, row never re-synced): no merge.
     const baseRev = Number(c.baseRev || 0);
     const isConflict = merge && existing && baseRev > 0 &&
       Number(get(existing, 'rev') || 0) > baseRev &&
@@ -125,7 +126,7 @@ function sync_(req) {
           : { appareil: exDevice, maj_ms: exAt, montant: Number(get(existing, merge.amount) || 0), description: String(get(existing, merge.text) || '') });
       }
       if (isDelete) {
-        // Supprimée ici mais modifiée ailleurs : on garde la ligne et on signale la demande de suppression.
+        // Deleted here but modified elsewhere: keep the row and flag the deletion request.
         details.push({ appareil: deviceName, maj_ms: updatedAt, action: 'suppression' });
         action = 'conflit : suppression demandée, ligne conservée';
       } else {
@@ -135,7 +136,7 @@ function sync_(req) {
           const v = (c.data || {})[f];
           row[t.col[f]] = v === undefined || v === null ? '' : v;
         });
-        // Montant : somme des versions (la version supprimée ne compte pas).
+        // Amount: sum of the versions (the deleted version does not count).
         row[t.col[merge.amount]] = (exDeleted ? 0 : Number(get(existing, merge.amount) || 0)) + inAmount;
         details.push({ appareil: deviceName, maj_ms: updatedAt, montant: inAmount, description: inText });
         action = 'conflit : montants additionnés, descriptions fusionnées';
@@ -145,7 +146,7 @@ function sync_(req) {
       row[t.col.conflit_details] = JSON.stringify(details);
       row[t.col.supprime] = false;
       row[t.col.maj_ms] = Math.max(updatedAt, exAt);
-      // L'appareil qui a déclenché le conflit doit recevoir la version fusionnée.
+      // The device that triggered the conflict must receive the merged version.
       (forceReturn[c.table] = forceReturn[c.table] || {})[c.uid] = true;
     } else {
       if (!isDelete) {
@@ -183,8 +184,8 @@ function sync_(req) {
   Object.keys(TABLES).forEach((name) => {
     const t = table(name);
     rows[name] = t.values
-      // Inutile de renvoyer à l'appareil ses propres modifications.
-      // (sauf une version fusionnée après conflit, qu'il doit recevoir).
+      // No need to send a device its own changes back.
+      // (except a version merged after a conflict, which it must receive).
       .filter((r) => (forceReturn[name] || {})[String(r[t.col.uid])] ||
         (Number(r[t.col.rev] || 0) > since && String(r[t.col.appareil_id]) !== deviceId))
       .map((r) => toObject_(t, r));
@@ -193,8 +194,8 @@ function sync_(req) {
 }
 
 /**
- * Lit un onglet. Les colonnes sont repérées par leur en-tête : une colonne ajoutée
- * dans une nouvelle version du script est créée en fin de tableau, sans décaler les données.
+ * Reads a tab. Columns are located by their header: a column added
+ * in a new script version is created at the end of the table, without shifting the data.
  */
 function loadTable_(ss, name) {
   const wanted = ['uid'].concat(TABLES[name], META);
@@ -258,7 +259,7 @@ function toObject_(t, r) {
   return o;
 }
 
-/** Les données envoyées sont-elles identiques à la ligne existante (pas de vrai conflit) ? */
+/** Is the sent data identical to the existing row (no real conflict)? */
 function sameData_(t, row, data) {
   return TABLES[t.name]
     .filter((f) => f !== 'conflit' && f !== 'conflit_details')
@@ -271,13 +272,13 @@ function parseDetails_(v) {
   try { const a = JSON.parse(String(v)); return Array.isArray(a) ? a : []; } catch (e) { return []; }
 }
 
-/** Description fusionnée : une ligne par version, précédée de son auteur. */
+/** Merged description: one line per version, preceded by its author. */
 function mergedText_(details) {
   return details.map((d) => '• ' + d.appareil + ' : ' +
     (d.action === 'suppression' ? '(a supprimé)' : (d.description ? d.description : '(sans description)'))).join('\n');
 }
 
-/** Remet en texte les dates que Sheets aurait converties malgré tout. */
+/** Turns back into text the dates that Sheets converted anyway. */
 function normalize_(v, field) {
   if (v instanceof Date) {
     const tz = Session.getScriptTimeZone();

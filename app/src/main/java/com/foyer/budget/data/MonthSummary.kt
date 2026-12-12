@@ -2,7 +2,7 @@ package com.foyer.budget.data
 
 import java.time.YearMonth
 
-/** Toutes les catégories et intitulés, avec quelques accès pratiques. */
+/** All categories and sub-categories, with a few convenient accessors. */
 data class Catalog(
     val categories: List<Category> = emptyList(),
     val subCategories: List<SubCategory> = emptyList(),
@@ -23,12 +23,12 @@ data class SubLine(
     val name: String,
     val spentCents: Long,
     val budgetCents: Long?,
-    /** Plafond complet (description, conflit) quand il existe. */
+    /** Full limit (description, conflict) when it exists. */
     val budget: Budget? = null,
 ) {
-    /** Reste de l'allocation (null sans budget, jamais négatif). */
+    /** Remaining allocation (null without a budget, never negative). */
     val remainingCents: Long? get() = budgetCents?.let { (it - spentCents).coerceAtLeast(0) }
-    /** Plafond dépassé (une épargne budgétée est une allocation, pas un plafond). */
+    /** Limit exceeded (a budgeted savings fund is an allocation, not a limit). */
     val isOverBudget: Boolean get() = budgetCents != null && sub?.isSavings != true && spentCents > budgetCents
 }
 
@@ -42,25 +42,25 @@ data class CategoryLine(
     val icon: String get() = category?.icon.orEmpty()
     val totalCents: Long = subs.sumOf { it.spentCents }
     val budgetCents: Long? = subs.mapNotNull { it.budgetCents }.takeIf { it.isNotEmpty() }?.sum()
-    /** Dépenses des intitulés qui ont un budget (pour comparer à [budgetCents]). */
+    /** Spending of the sub-categories that have a budget (to compare with [budgetCents]). */
     val budgetedSpentCents: Long = subs.filter { it.budgetCents != null }.sumOf { it.spentCents }
 }
 
-/** Bilan complet d'un mois budgétaire. */
+/** Full summary of a budget month. */
 data class MonthSummary(
     val month: YearMonth,
     val incomeCents: Long = 0,
     val expenseCents: Long = 0,
     val preConsumedCents: Long = 0,
-    /** Budgets des épargnes : montants alloués aux épargnes (inclus dans [expenseCents]). */
+    /** Savings budgets: amounts allocated to savings (included in [expenseCents]). */
     val savingsAllocatedCents: Long = 0,
     val incomeLines: List<CategoryLine> = emptyList(),
     val expenseLines: List<CategoryLine> = emptyList(),
     val transactions: List<TransactionDetails> = emptyList(),
 ) {
-    /** Revenus réellement disponibles une fois le « déjà consommé » déduit. */
+    /** Income actually available once "already consumed" is deducted. */
     val netAvailableCents get() = incomeCents - preConsumedCents
-    /** Dépenses faites pendant le mois (hors déjà consommé). */
+    /** Expenses made during the month (excluding already consumed). */
     val monthExpenseCents get() = expenseCents - preConsumedCents
     val balanceCents get() = incomeCents - expenseCents
 
@@ -69,7 +69,7 @@ data class MonthSummary(
 
     val totalBudgetCents get() = expenseLines.sumOf { it.budgetCents ?: 0 }
     val budgetedSpentCents get() = expenseLines.sumOf { it.budgetedSpentCents }
-    /** Ce qui reste à répartir dans les budgets après déduction du déjà consommé. */
+    /** What is left to distribute among budgets after deducting already consumed. */
     val leftToBudgetCents get() = netAvailableCents - totalBudgetCents
 
     val allSubLines: List<Pair<CategoryLine, SubLine>>
@@ -92,7 +92,7 @@ fun buildMonthSummary(
     var expense = 0L
     var preConsumed = 0L
 
-    // Épargne budgétée = allouée : son budget sort du solde du mois (comme une dépense de l'intitulé).
+    // Budgeted savings = allocated: its budget leaves the month balance (like an expense on the sub-category).
     val savingsBudgets = budgets.filter { it.limitCents > 0 && catalog.sub(it.subCategoryId)?.isSavings == true }
     val budgetedFunds = savingsBudgets.map { it.subCategoryId }.toSet()
     savingsBudgets.forEach { bySub.merge(it.subCategoryId, it.limitCents, Long::plus) }
@@ -101,7 +101,7 @@ fun buildMonthSummary(
 
     for (d in transactions) {
         val t = d.transaction
-        // Dépense d'une épargne budgétée : déduite de l'épargne, pas du solde ni des dépenses du mois.
+        // Spending from budgeted savings: deducted from the savings, not from the month balance or expenses.
         if (t.type == TransactionType.EXPENSE && t.subCategoryId in budgetedFunds) continue
         if (t.type == TransactionType.INCOME) income += t.amountCents else expense += t.amountCents
         if (t.preConsumed && t.type == TransactionType.EXPENSE) preConsumed += t.amountCents
@@ -143,15 +143,15 @@ fun buildMonthSummary(
     )
 }
 
-/** Niveau de consommation d'un budget, qui donne la couleur de sa barre de progression. */
+/** Usage level of a budget, which gives the color of its progress bar. */
 enum class BudgetUsage {
-    /** Moins de 60 % consommé (vert). */
+    /** Less than 60 % used (green). */
     LOW,
-    /** De 60 % à moins de 90 % (jaune). */
+    /** From 60 % to less than 90 % (yellow). */
     MEDIUM,
-    /** De 90 % à 100 % inclus (bleu). */
+    /** From 90 % to 100 % inclusive (blue). */
     HIGH,
-    /** Dépassement (rouge). */
+    /** Over budget (red). */
     OVER,
 }
 

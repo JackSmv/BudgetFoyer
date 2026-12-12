@@ -9,12 +9,12 @@ import androidx.room.PrimaryKey
 import java.time.LocalDate
 import java.util.UUID
 
-/** Identifiant global, identique sur tous les appareils (sert à la synchronisation). */
+/** Global identifier, the same on every device (used for sync). */
 fun newUid(): String = UUID.randomUUID().toString()
 
 enum class TransactionType { EXPENSE, INCOME }
 
-/** Type de catégorie : les dépenses sont soit fixes, soit variables. */
+/** Category type: expenses are either fixed or variable. */
 enum class CategoryKind(val label: String) {
     FIXED("Charges fixes"),
     VARIABLE("Charges variables"),
@@ -36,13 +36,13 @@ data class Category(
     val colorArgb: Long,
     val position: Int = 0,
     @ColumnInfo(defaultValue = "") val uid: String = newUid(),
-    /** Clé de l'icône (voir CategoryIcons), partagée par toutes ses sous-catégories ; vide = initiale. */
+    /** Icon key (see CategoryIcons), shared by all its sub-categories; empty = initial letter. */
     @ColumnInfo(defaultValue = "") val icon: String = "",
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
     val updatedBy: String? = null,
 )
 
-/** Intitulé précis (ex. « Loyer ») rattaché à une catégorie (ex. « Logement & énergie »). */
+/** Specific line item (e.g. "Loyer") attached to a category (e.g. "Logement & énergie"). */
 @Entity(
     tableName = "sub_categories",
     foreignKeys = [
@@ -59,13 +59,13 @@ data class SubCategory(
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
     val updatedBy: String? = null,
     /**
-     * Intitulé d'épargne : ses opérations sont des dépenses comme les autres (l'argent mis de côté est
-     * considéré comme déjà dépensé), mais elles sont aussi suivies et cumulées à part.
+     * Savings sub-category: its transactions are expenses like any other (money set aside is
+     * considered already spent), but they are also tracked and accumulated separately.
      */
     @ColumnInfo(defaultValue = "0") val isSavings: Boolean = false,
 )
 
-/** Membre du foyer (qui a payé / qui a reçu). */
+/** Household member (who paid / who received). */
 @Entity(tableName = "members", indices = [Index(value = ["uid"], unique = true)])
 data class Member(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -89,43 +89,43 @@ data class Member(
 )
 data class Transaction(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    /** Montant en centimes, toujours positif ; le sens est donné par [type]. */
+    /** Amount in cents, always positive; the direction is given by [type]. */
     val amountCents: Long,
     val type: TransactionType,
     val categoryId: Long?,
     val subCategoryId: Long?,
     val memberId: Long?,
-    /** Date réelle de l'opération. */
+    /** Actual date of the transaction. */
     val date: LocalDate,
     /**
-     * Mois budgétaire auquel l'opération est imputée ("yyyy-MM").
-     * Habituellement le mois de [date] ; le mois suivant pour un salaire arrivé en avance
-     * ou une dépense « déjà consommée » sur ce salaire.
+     * Budget month the transaction is charged to ("yyyy-MM").
+     * Usually the month of [date]; the following month for a salary received early
+     * or an expense "already consumed" from that salary.
      */
     val budgetMonth: String,
-    /** Dépense faite avant le début du mois avec le salaire de ce mois (« Déjà consommé »). */
+    /** Expense made before the start of the month with that month's salary ("Déjà consommé"). */
     val preConsumed: Boolean = false,
     val note: String = "",
-    /** Brouillon : visible dans Opérations mais exclu des totaux et budgets tant qu'il n'est pas comptabilisé. */
+    /** Draft: visible in Operations but excluded from totals and budgets until it is posted. */
     @ColumnInfo(defaultValue = "0") val draft: Boolean = false,
     /**
-     * Colonne héritée de l'ancienne option « payée avec une épargne » (supprimée) : conservée dans la base
-     * et la feuille pour ne pas modifier leur structure, elle n'est plus lue par aucun calcul.
+     * Column inherited from the former "paid from savings" option (removed): kept in the database
+     * and the sheet so their structure does not change, it is no longer read by any calculation.
      */
     val savingsSubId: Long? = null,
-    /** Révision serveur de la version connue (sert à détecter les conflits). */
+    /** Server revision of the known version (used to detect conflicts). */
     @ColumnInfo(defaultValue = "0") val syncRev: Long = 0,
-    /** Nombre de conflits fusionnés non encore rectifiés (0 = aucun). */
+    /** Number of merged conflicts not yet corrected (0 = none). */
     @ColumnInfo(defaultValue = "0") val conflictCount: Int = 0,
-    /** Versions en conflit (JSON : appareil, date, montant, description). */
+    /** Conflicting versions (JSON: device, date, amount, description). */
     val conflictDetails: String? = null,
     @ColumnInfo(defaultValue = "") val uid: String = newUid(),
-    /** Heure de la dernière modification (ms) et appareil qui l'a faite. */
+    /** Time of the last change (ms) and the device that made it. */
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
     val updatedBy: String? = null,
 )
 
-/** Plafond mensuel pour une sous-catégorie. [yearMonth] au format "yyyy-MM". */
+/** Monthly limit for a sub-category. [yearMonth] in "yyyy-MM" format. */
 @Entity(
     tableName = "budgets",
     primaryKeys = ["subCategoryId", "yearMonth"],
@@ -143,24 +143,29 @@ data class Budget(
     @ColumnInfo(defaultValue = "0") val syncRev: Long = 0,
     @ColumnInfo(defaultValue = "0") val conflictCount: Int = 0,
     val conflictDetails: String? = null,
-)
+    /** Budget entered as a quantity: unit price × quantity = [limitCents]. Null otherwise. */
+    val unitPriceCents: Long? = null,
+    val quantity: Double? = null,
+) {
+    val isQuantity: Boolean get() = unitPriceCents != null && quantity != null
+}
 
 /**
- * File d'attente des modifications locales pas encore envoyées à Google Sheets.
- * Une seule entrée par ligne modifiée : la plus récente.
+ * Queue of local changes not yet sent to Google Sheets.
+ * A single entry per modified row: the most recent one.
  */
 @Entity(tableName = "sync_outbox", primaryKeys = ["entity", "uid"])
 data class OutboxEntry(
     val entity: String,
     val uid: String,
-    /** "upsert" ou "delete". */
+    /** "upsert" or "delete". */
     val op: String,
     val queuedAt: Long,
-    /** Révision serveur connue au moment d'une suppression. */
+    /** Server revision known at the time of a deletion. */
     @ColumnInfo(defaultValue = "0") val baseRev: Long = 0,
 )
 
-// ---- Projections de requêtes ----
+// ---- Query projections ----
 
 data class TransactionDetails(
     @Embedded val transaction: Transaction,
@@ -170,22 +175,22 @@ data class TransactionDetails(
     val subCategoryName: String?,
     val memberName: String?,
     val categoryIcon: String? = null,
-    /** L'intitulé est une épargne : l'opération est une allocation à cette épargne. */
+    /** The sub-category is savings: the transaction is an allocation to those savings. */
     val subIsSavings: Boolean = false,
     /**
-     * Dépense saisie sur l'intitulé d'une épargne budgétée ce mois-là : le budget a déjà été alloué
-     * (déduit du solde du mois), l'opération est déduite de l'épargne.
+     * Expense entered on a savings sub-category budgeted that month: the budget has already been allocated
+     * (deducted from the month balance), the transaction is deducted from the savings.
      */
     val fromSavingsBudget: Boolean = false,
 ) {
-    /** Libellé principal : l'intitulé s'il existe, sinon la catégorie. */
+    /** Main label: the sub-category if any, otherwise the category. */
     val title: String get() = subCategoryName ?: categoryName ?: "Sans catégorie"
 }
 
-/** Allocations (montants mis de côté) d'une épargne pour un mois. */
+/** Allocations (amounts set aside) of a savings fund for a month. */
 data class SavingsAllocation(val month: String, val fundId: Long, val totalCents: Long)
 
-/** Dépenses d'une épargne budgétée, par mois et par catégorie / intitulé. */
+/** Spending of a budgeted savings fund, per month and per category / sub-category. */
 data class SavingsSpending(
     val month: String,
     val fundId: Long,

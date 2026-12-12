@@ -32,31 +32,31 @@ import java.time.YearMonth
 
 data class EditForm(
     val id: Long = 0,
-    /** Identifiant global conservé lors d'une modification (synchronisation). */
+    /** Global identifier kept when editing (sync). */
     val uid: String = newUid(),
     val type: TransactionType = TransactionType.EXPENSE,
     val amount: String = "",
     val categoryId: Long? = null,
     val subCategoryId: Long? = null,
-    /** Charges fixes ou variables choisies (null : déduit de la catégorie, sinon charges fixes). */
+    /** Fixed or variable expenses chosen (null: derived from the category, otherwise fixed expenses). */
     val expenseKind: CategoryKind? = null,
     val memberId: Long? = null,
     val date: LocalDate = LocalDate.now(),
     /**
-     * Vrai si l'opération est imputée au mois qui suit sa date :
-     * « Déjà consommé » pour une dépense, « salaire anticipé » pour un revenu.
+     * True if the transaction is charged to the month after its date:
+     * "Déjà consommé" for an expense, "salaire anticipé" for income.
      */
     val nextMonth: Boolean = false,
     val note: String = "",
-    /** L'opération est actuellement un brouillon (non comptabilisé). */
+    /** The transaction is currently a draft (not posted). */
     val draft: Boolean = false,
     val syncRev: Long = 0,
-    /** Conflits fusionnés non rectifiés ; passe à 0 quand l'utilisateur les a résolus. */
+    /** Merged conflicts not yet corrected; drops to 0 once the user has resolved them. */
     val conflictCount: Int = 0,
     val conflictDetails: String? = null,
 ) {
     val isNew get() = id == 0L
-    /** Proposer « brouillon / comptabiliser » plutôt qu'un simple « enregistrer ». */
+    /** Offer "draft / post" rather than a simple "save". */
     val canBeDraft get() = isNew || draft
     val amountCents get() = parseMoneyToCents(amount)
     val isValid get() = (amountCents ?: 0) > 0
@@ -64,8 +64,8 @@ data class EditForm(
 }
 
 /**
- * Date proposée pour une nouvelle opération du mois budgétaire [selected] :
- * aujourd'hui pour le mois en cours ou le mois prochain (dépense « déjà consommée »), sinon le 1er du mois.
+ * Suggested date for a new transaction in budget month [selected]:
+ * today for the current or next month ("already consumed" expense), otherwise the 1st of the month.
  */
 fun defaultDateFor(selected: YearMonth, today: LocalDate = LocalDate.now()): LocalDate = when (selected) {
     today.yearMonth, today.yearMonth.plusMonths(1) -> today
@@ -106,7 +106,7 @@ class EditTransactionViewModel(
         } else {
             val date = defaultDateFor(repo.selectedMonth.value)
             _form.value = EditForm(date = date, nextMonth = defaultNextMonth(TransactionType.EXPENSE, date))
-            // Ouvert depuis un budget : intitulé, montant restant et description déjà remplis.
+            // Opened from a budget: sub-category, remaining amount and description already filled in.
             val subId = savedStateHandle.get<Long>("sub") ?: -1L
             if (subId > 0) {
                 val amount = savedStateHandle.get<Long>("amount") ?: -1L
@@ -126,16 +126,16 @@ class EditTransactionViewModel(
         }
     }
 
-    /** Proposition par défaut pour une nouvelle opération. */
+    /** Default suggestion for a new transaction. */
     private fun defaultNextMonth(type: TransactionType, date: LocalDate): Boolean = when (type) {
-        // Un salaire reçu à partir du jour de paie est celui du mois suivant.
+        // A salary received from payday onwards belongs to the following month.
         TransactionType.INCOME -> date.dayOfMonth >= payday
-        // Une dépense saisie alors qu'on regarde le mois suivant puise dans ce salaire.
+        // An expense entered while viewing the next month draws on that salary.
         TransactionType.EXPENSE -> date.yearMonth.plusMonths(1) == repo.selectedMonth.value
     }
 
     private val _alert = MutableStateFlow<BudgetAlert?>(null)
-    /** Alerte de plafond à confirmer avant d'enregistrer. */
+    /** Limit alert to confirm before saving. */
     val alert: StateFlow<BudgetAlert?> = _alert.asStateFlow()
 
     fun dismissAlert() { _alert.value = null }
@@ -155,11 +155,11 @@ class EditTransactionViewModel(
         else it.copy(categoryId = categoryId, subCategoryId = null)
     }
 
-    /** Versions du conflit, telles qu'elles étaient à l'ouverture (pour la rectification). */
+    /** Conflict versions, as they were when the form was opened (for the correction). */
     val conflictVersions: List<ConflictVersion>
         get() = parseConflictVersions(_form.value.conflictDetails)
 
-    /** Garde une des versions en conflit (montant et description) et marque le conflit comme résolu. */
+    /** Keeps one of the conflicting versions (amount and description) and marks the conflict as resolved. */
     fun keepVersion(v: ConflictVersion) = _form.update {
         it.copy(
             amount = v.amountCents?.let(::centsToInput) ?: it.amount,
@@ -168,26 +168,26 @@ class EditTransactionViewModel(
         )
     }
 
-    /** Conserve les valeurs actuelles (somme, descriptions fusionnées ou corrigées à la main). */
+    /** Keeps the current values (sum, merged or hand-edited descriptions). */
     fun markResolved() = _form.update { it.copy(conflictCount = 0) }
 
-    /** Charges fixes / variables : la sélection en cours est retirée si elle n'est pas de ce type. */
+    /** Fixed / variable expenses: the current selection is cleared if it is not of this type. */
     fun selectKind(kind: CategoryKind) = _form.update {
         val current = catalog.value.category(it.categoryId)?.kind
         if (current == null || current == kind) it.copy(expenseKind = kind)
         else it.copy(expenseKind = kind, categoryId = null, subCategoryId = null)
     }
 
-    /** Choisir un intitulé sélectionne directement sa catégorie ; le retoucher le désélectionne. */
+    /** Choosing a sub-category directly selects its category; changing it again deselects it. */
     fun selectSub(sub: SubCategory) = _form.update {
         if (it.subCategoryId == sub.id) it.copy(subCategoryId = null, categoryId = null)
         else it.copy(subCategoryId = sub.id, categoryId = sub.categoryId)
     }
 
     /**
-     * Validation de la saisie : si la dépense approche (≥ 80 %), atteint ou dépasse le plafond
-     * de l'intitulé, une alerte est affichée d'abord ; [force] enregistre malgré l'alerte.
-     * [asDraft] : enregistre en brouillon (pas d'alerte, hors totaux et budgets).
+     * Form validation: if the expense approaches (≥ 80 %), reaches or exceeds the sub-category's
+     * limit, an alert is shown first; [force] saves despite the alert.
+     * [asDraft]: saves as a draft (no alert, excluded from totals and budgets).
      */
     fun save(onDone: () -> Unit, force: Boolean = false, asDraft: Boolean = false) {
         val f = _form.value

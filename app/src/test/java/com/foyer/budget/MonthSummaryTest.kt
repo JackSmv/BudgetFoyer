@@ -43,9 +43,9 @@ class MonthSummaryTest {
             YearMonth.of(2026, 12),
             listOf(
                 tx(2_000_000, TransactionType.INCOME, 3, 30),
-                tx(300_000, TransactionType.EXPENSE, 2, 20, pre = true), // déjà consommé
+                tx(300_000, TransactionType.EXPENSE, 2, 20, pre = true), // already consumed
                 tx(800_000, TransactionType.EXPENSE, 1, 10),
-                tx(100_000, TransactionType.EXPENSE, 1, null), // catégorie sans intitulé
+                tx(100_000, TransactionType.EXPENSE, 1, null), // category without a sub-category
             ),
             catalog,
             listOf(Budget(10, "2026-12", 900_000), Budget(20, "2026-12", 200_000)),
@@ -60,10 +60,10 @@ class MonthSummaryTest {
         assertEquals(300_000, s.variableCents)
         assertEquals(1_100_000, s.totalBudgetCents)
         assertEquals(600_000, s.leftToBudgetCents)
-        // Loyer + Sorties ont un budget : 800 000 + 300 000 dépensés
+        // Loyer + Sorties have a budget: 800 000 + 300 000 spent
         assertEquals(1_100_000, s.budgetedSpentCents)
-        val logement = s.expenseLines.first { it.category?.id == 1L }
-        assertEquals(listOf("Loyer", "Électricité", "Non précisé"), logement.subs.map { it.name })
+        val housing = s.expenseLines.first { it.category?.id == 1L }
+        assertEquals(listOf("Loyer", "Électricité", "Non précisé"), housing.subs.map { it.name })
     }
 
     @Test fun budgetedSavingsIsAllocatedAndItsSpendingStaysOutOfTheMonth() {
@@ -73,13 +73,13 @@ class MonthSummaryTest {
             listOf(
                 tx(2_000_000, TransactionType.INCOME, 3, 30),
                 tx(800_000, TransactionType.EXPENSE, 1, 10),
-                tx(150_000, TransactionType.EXPENSE, 2, 21), // dépense de l'épargne budgétée
+                tx(150_000, TransactionType.EXPENSE, 2, 21), // spending from the budgeted savings
             ),
             cat,
             listOf(Budget(21, "2026-12", 400_000)),
         )
         assertEquals(400_000, s.savingsAllocatedCents)
-        assertEquals(1_200_000, s.expenseCents) // 800 000 + 400 000 alloués, pas les 150 000
+        assertEquals(1_200_000, s.expenseCents) // 800 000 + 400 000 allocated, not the 150 000
         assertEquals(800_000, s.balanceCents)
         assertEquals(400_000, s.allSubLines.first { it.second.sub?.id == 21L }.second.spentCents)
     }

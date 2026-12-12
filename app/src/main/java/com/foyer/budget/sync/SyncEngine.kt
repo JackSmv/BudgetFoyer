@@ -26,7 +26,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 
-/** Noms des onglets de la Google Sheet (et des entrées de la file d'attente). */
+/** Google Sheet tab names (and queue entry names). */
 object SyncTables {
     const val CATEGORIES = "categories"
     const val SUBS = "sous_categories"
@@ -44,7 +44,7 @@ data class SyncStatus(
     val running: Boolean = false,
     val lastSyncAt: Long = 0,
     val lastError: String? = null,
-    /** Dernier essai sans connexion : rien de grave, l'envoi se fera au retour d'internet. */
+    /** Last attempt without a connection: nothing serious, the upload will happen when internet is back. */
     val offline: Boolean = false,
     val lastSent: Int = 0,
     val lastReceived: Int = 0,
@@ -57,10 +57,10 @@ sealed interface SyncResult {
 }
 
 /**
- * Synchronisation « hors ligne d'abord » avec la Google Sheet :
- * 1. toutes les modifications locales en attente sont envoyées ;
- * 2. le serveur applique « la plus récente gagne » et renvoie ce qui a changé ailleurs ;
- * 3. ces changements sont appliqués localement, sauf si une modification locale plus récente attend encore.
+ * "Offline first" sync with the Google Sheet:
+ * 1. all pending local changes are sent;
+ * 2. the server applies "most recent wins" and returns what changed elsewhere;
+ * 3. those changes are applied locally, unless a more recent local change is still pending.
  */
 class SyncEngine(
     private val db: AppDatabase,
@@ -100,13 +100,13 @@ class SyncEngine(
                     throw SyncException(response.optString("error").ifBlank { "Erreur inconnue du serveur" })
                 }
 
-                // Envoyé avec succès : on ne retire que les entrées non modifiées entre-temps.
+                // Sent successfully: only remove entries that were not modified in the meantime.
                 pending.forEach { outbox.remove(it.entity, it.uid, it.queuedAt) }
                 applyAcks(response.optJSONObject("acks"))
                 val received = applyRemote(response.optJSONObject("rows") ?: JSONObject())
 
                 settings.lastRev = response.getLong("rev")
-                // Seule la nouvelle version du script renvoie « acks » et les révisions.
+                // Only the new script version returns "acks" and revisions.
                 if (response.has("acks")) settings.revisionsKnown = true
                 settings.initialUploadDone = true
                 settings.lastSyncAt = System.currentTimeMillis()
@@ -123,7 +123,7 @@ class SyncEngine(
         }
     }
 
-    /** Premier envoi vers une feuille : toutes les données locales sont mises en file d'attente. */
+    /** First upload to a sheet: all local data is queued. */
     private suspend fun queueEverything() {
         val now = System.currentTimeMillis()
         val entries = buildList {
@@ -142,7 +142,7 @@ class SyncEngine(
         outbox.upsertAll(entries)
     }
 
-    // ---------- Envoi ----------
+    // ---------- Upload ----------
 
     private suspend fun buildChange(e: OutboxEntry): JSONObject? {
         val change = JSONObject().put("table", e.entity).put("uid", e.uid)
@@ -192,18 +192,20 @@ class SyncEngine(
                         .put("sous_categorie_uid", subUid).put("sous_categorie", sub.name)
                         .put("mois", month).put("plafond", centsToUnits(b.limitCents))
                         .put("description", b.description)
+                        .put("prix_unitaire", b.unitPriceCents?.let(::centsToUnits) ?: "")
+                        .put("quantite", b.quantity ?: "")
                         .put("conflit", b.conflictCount)
                         .put("conflit_details", b.conflictDetails ?: "")
                 }
             }
             else -> null
-        } ?: return null // la ligne n'existe plus : une suppression suivra
+        } ?: return null // the row no longer exists: a deletion will follow
         return change.put("op", SyncTables.UPSERT).put("updatedAt", updatedAt).put("baseRev", baseRev).put("data", data)
     }
 
-    // ---------- Réception ----------
+    // ---------- Download ----------
 
-    /** Applique les lignes reçues dans l'ordre des dépendances. Renvoie le nombre de lignes appliquées. */
+    /** Applies received rows in dependency order. Returns the number of rows applied. */
     private suspend fun applyRemote(rows: JSONObject): Int = db.withTransaction {
         var count = 0
         rows.forEachRow(SyncTables.CATEGORIES) { if (applyCategory(it)) count++ }
@@ -214,7 +216,7 @@ class SyncEngine(
         count
     }
 
-    /** Le serveur indique la révision attribuée à chacune de nos modifications. */
+    /** The server reports the revision assigned to each of our changes. */
     private suspend fun applyAcks(acks: JSONObject?) {
         if (acks == null) return
         acks.optJSONObject(SyncTables.TRANSACTIONS)?.let { o ->
@@ -234,7 +236,7 @@ class SyncEngine(
         val updatedAt: Long = json.optLong("maj_ms")
         val device: String = json.optString("appareil")
 
-        /** Booléen de la feuille (true/false ou "TRUE"/"FALSE") ; null si la colonne est absente ou vide. */
+        /** Sheet boolean (true/false or "TRUE"/"FALSE"); null if the column is missing or empty. */
         fun bool(key: String): Boolean? = when (val v = json.opt(key)) {
             is Boolean -> v
             is String -> when (v.trim().lowercase()) { "true", "vrai", "1" -> true; "false", "faux", "0" -> false; else -> null }
@@ -246,7 +248,7 @@ class SyncEngine(
         fun str(key: String) = json.optString(key).takeIf { it.isNotEmpty() && it != "null" }
     }
 
-    /** Faut-il écraser la version locale ? Non si une modification locale attend, ou si elle est plus récente. */
+    /** Should the local version be overwritten? Not if a local change is pending, or if it is more recent. */
     private suspend fun shouldApply(table: String, r: Remote, localUpdatedAt: Long?): Boolean {
         if (r.uid.isEmpty() || outbox.isPending(table, r.uid)) return false
         return localUpdatedAt == null || r.updatedAt >= localUpdatedAt
@@ -261,7 +263,7 @@ class SyncEngine(
             id = local?.id ?: 0, name = r.str("nom") ?: return false, kind = kind,
             colorArgb = r.json.optLong("couleur", 0xFF8D9AA8), position = r.json.optInt("ordre"),
             uid = r.uid, updatedAt = r.updatedAt, updatedBy = r.device,
-            // Ancienne feuille sans colonne « icone » : on garde l'icône locale.
+            // Old sheet without an "icone" column: keep the local icon.
             icon = r.str("icone")?.takeIf { it.isNotBlank() } ?: local?.icon.orEmpty(),
         )
         if (local == null) categoryDao.insert(c) else categoryDao.update(c)
@@ -276,7 +278,7 @@ class SyncEngine(
         val s = SubCategory(
             id = local?.id ?: 0, categoryId = cat.id, name = r.str("nom") ?: return false,
             position = r.json.optInt("ordre"), uid = r.uid, updatedAt = r.updatedAt, updatedBy = r.device,
-            // Feuille sans colonne « epargne » (ancien script) : on garde la valeur locale.
+            // Sheet without an "epargne" column (old script): keep the local value.
             isSavings = r.bool("epargne") ?: local?.isSavings ?: false,
         )
         if (local == null) categoryDao.insert(s) else categoryDao.update(s)
@@ -310,7 +312,7 @@ class SyncEngine(
             preConsumed = r.json.optBoolean("deja_consomme"),
             note = r.str("note") ?: "",
             draft = r.json.optBoolean("brouillon"),
-            // Ancienne feuille sans colonne « epargne_uid » : on garde la valeur locale.
+            // Old sheet without an "epargne_uid" column: keep the local value.
             savingsSubId = if (r.json.has("epargne_uid")) r.str("epargne_uid")?.let { categoryDao.subByUid(it)?.id }
                 else local?.savingsSubId,
             syncRev = r.rev,
@@ -329,6 +331,14 @@ class SyncEngine(
         if (!shouldApply(SyncTables.BUDGETS, r, local?.updatedAt)) return false
         if (r.deleted) return local?.let { budgetDao.delete(sub.id, month); true } ?: false
         val limit = unitsToCents(r.json.opt("plafond")) ?: return false
+        val unitPrice = unitsToCents(r.json.opt("prix_unitaire"))?.takeIf { it > 0 }
+        val quantity = r.json.opt("quantite").let { q ->
+            when (q) {
+                is Number -> q.toDouble()
+                is String -> q.replace(',', '.').trim().toDoubleOrNull()
+                else -> null
+            }
+        }?.takeIf { it > 0 }
         budgetDao.upsert(
             Budget(
                 sub.id, month, limit, updatedAt = r.updatedAt, updatedBy = r.device,
@@ -336,6 +346,9 @@ class SyncEngine(
                 syncRev = r.rev,
                 conflictCount = r.conflictCount,
                 conflictDetails = r.str("conflit_details")?.takeIf { r.conflictCount > 0 },
+                // After a conflict merge the limit is no longer unit price × quantity: keep the amount only.
+                unitPriceCents = unitPrice.takeIf { quantity != null && r.conflictCount == 0 },
+                quantity = quantity.takeIf { unitPrice != null && r.conflictCount == 0 },
             )
         )
         return true

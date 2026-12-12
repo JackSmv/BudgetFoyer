@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-// Palette « dusty blue » & jaune
+// "Dusty blue" & yellow palette
 val DustyBlue = Color(0xFF5B7C99)
 val DustyBlueDeep = Color(0xFF3E5C76)
 val DustyBlueLight = Color(0xFFA7BFD3)

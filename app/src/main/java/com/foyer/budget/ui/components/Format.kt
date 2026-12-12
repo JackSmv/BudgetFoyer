@@ -13,14 +13,14 @@ import java.util.Locale
 
 private val FR = Locale.FRANCE
 
-/** Devise d'affichage, observable par Compose (l'écran se met à jour quand elle change). */
+/** Display currency, observable by Compose (the screen updates when it changes). */
 object MoneySettings {
     var currencyCode by mutableStateOf("MGA")
 
     val choices = listOf("MGA" to "Ariary (Ar)", "EUR" to "Euro (€)", "USD" to "Dollar ($)")
 }
 
-/** Formate un montant en centimes. L'Ariary s'affiche sans décimales : « 1 250 000 Ar ». */
+/** Formats an amount in cents. Ariary is shown without decimals: "1 250 000 Ar". */
 fun formatMoney(cents: Long, signed: Boolean = false): String {
     val value = BigDecimal(cents).movePointLeft(2)
     val code = MoneySettings.currencyCode
@@ -33,7 +33,7 @@ fun formatMoney(cents: Long, signed: Boolean = false): String {
     return if (signed && cents > 0) "+$clean" else clean
 }
 
-/** Version courte pour les axes et petits espaces : « 1,2 M », « 350 k ». */
+/** Short version for axes and small spaces: "1,2 M", "350 k". */
 fun formatCompact(cents: Long): String {
     val units = cents / 100.0
     val abs = kotlin.math.abs(units)
@@ -45,7 +45,7 @@ fun formatCompact(cents: Long): String {
     }
 }
 
-/** "12,50" ou "150 000" -> centimes. Renvoie null si la saisie est invalide. */
+/** "12,50" or "150 000" -> cents. Returns null if the input is invalid. */
 fun parseMoneyToCents(input: String): Long? =
     input.trim().replace(" ", "").replace(" ", "").replace(" ", "").replace(',', '.')
         .toBigDecimalOrNull()
@@ -53,7 +53,7 @@ fun parseMoneyToCents(input: String): Long? =
         ?.movePointRight(2)
         ?.toLong()
 
-/** 1250 -> "12.5" pour pré-remplir un champ de saisie. */
+/** 1250 -> "12.5" to prefill an input field. */
 fun centsToInput(cents: Long): String =
     BigDecimal(cents).movePointLeft(2).stripTrailingZeros().toPlainString()
 

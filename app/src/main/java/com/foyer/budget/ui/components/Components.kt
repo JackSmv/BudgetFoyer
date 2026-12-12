@@ -56,21 +56,23 @@ import java.time.YearMonth
 
 fun Long?.toColor(): Color = if (this == null) Color(0xFF9AA5B1) else Color(this.toInt())
 
-/** Action « ouvrir les réglages », fournie par la navigation à tous les écrans. */
+/** "Open settings" action, provided by navigation to every screen. */
 val LocalOpenSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** Bouton Réglages affiché en haut de chaque page (absent sur la page Réglages elle-même). */
+/** Settings button shown at the top of each page (absent on the Settings page itself). */
 @Composable
 fun SettingsAction() {
     val open = LocalOpenSettings.current ?: return
     IconButton(onClick = open) { Icon(Icons.Outlined.Settings, "Réglages") }
 }
 
-/** Grand titre d'écran avec actions à droite (et le bouton Réglages). */
+/** Large screen title with actions on the right (and the Settings button). */
 @Composable
 fun ScreenHeader(
     title: String,
     subtitle: String? = null,
+    /** Explanation shown through a small "i" next to the title. */
+    info: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -78,7 +80,10 @@ fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                if (info != null) InfoHint(info, title = title)
+            }
             if (subtitle != null) {
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -88,14 +93,16 @@ fun ScreenHeader(
     }
 }
 
-/** Carte blanche arrondie utilisée pour chaque bloc. */
+/** Rounded white card used for each block. */
 @Composable
 fun SectionCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     action: (@Composable () -> Unit)? = null,
-    /** Bordure facultative (ex. rouge pour une catégorie au budget dépassé). */
+    /** Optional border (e.g. red for a category over budget). */
     border: androidx.compose.foundation.BorderStroke? = null,
+    /** Explanation shown through a small "i" next to the title. */
+    info: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
@@ -105,12 +112,16 @@ fun SectionCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
         Column(Modifier.padding(18.dp)) {
-            if (title != null || action != null) {
+            if (title != null || action != null || info != null) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(title.orEmpty(), Modifier.weight(1f, fill = info == null), style = MaterialTheme.typography.titleMedium)
+                    if (info != null) {
+                        InfoHint(info, title = title)
+                        Spacer(Modifier.weight(1f))
+                    }
                     action?.invoke()
                 }
-                Spacer(Modifier.height(if (action != null) 4.dp else 10.dp))
+                Spacer(Modifier.height(if (action != null || info != null) 4.dp else 10.dp))
             }
             content()
         }
@@ -148,7 +159,7 @@ fun ColorDot(color: Color, size: Dp = 10.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(color))
 }
 
-/** Pastille ronde avec l'initiale, sur la couleur de la catégorie. */
+/** Round badge with the initial, on the category color. */
 @Composable
 fun CategoryAvatar(name: String, color: Color, size: Dp = 40.dp, icon: String? = null) {
     Box(
@@ -169,7 +180,7 @@ fun CategoryAvatar(name: String, color: Color, size: Dp = 40.dp, icon: String? =
     }
 }
 
-/** Petite étiquette colorée. */
+/** Small colored label. */
 @Composable
 fun Tag(text: String, container: Color = MaterialTheme.colorScheme.secondaryContainer, content: Color = MaterialTheme.colorScheme.onSecondaryContainer) {
     Text(
@@ -206,7 +217,7 @@ fun TransactionRow(item: TransactionDetails, onClick: () -> Unit) {
                 ConflictTag(t.conflictCount)
                 if (t.draft) Tag("Brouillon", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                 if (shifted) Tag(if (isIncome) "Anticipé" else "Déjà consommé")
-                // Dépense d'une épargne budgétée (hors solde du mois) / allocation à une épargne.
+                // Spending from budgeted savings (outside the month balance) / allocation to savings.
                 if (item.fromSavingsBudget) Tag("Dépense d'épargne", SavingsColor.copy(alpha = 0.14f), SavingsColor)
                 else if (item.subIsSavings) Tag("→ Épargne", SavingsColor.copy(alpha = 0.14f), SavingsColor)
                 if (subtitle.isNotEmpty()) {
@@ -247,7 +258,7 @@ fun EmptyState(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Ligne libellé / valeur. */
+/** Label / value row. */
 @Composable
 fun AmountLine(label: String, cents: Long, color: Color = Color.Unspecified, bold: Boolean = false, signed: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
@@ -259,7 +270,7 @@ fun AmountLine(label: String, cents: Long, color: Color = Color.Unspecified, bol
 fun balanceColor(cents: Long): Color = if (cents >= 0) Positive else Negative
 val PreConsumedColor = MustardDeep
 
-/** Liste déroulante simple. */
+/** Simple dropdown list. */
 @Composable
 fun <T> SelectorField(
     label: String,

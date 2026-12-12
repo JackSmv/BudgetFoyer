@@ -25,7 +25,7 @@ enum class Period(val label: String, val months: Int?) {
     THREE("3 mois", 3), SIX("6 mois", 6), TWELVE("12 mois", 12), ALL("Tout", null)
 }
 
-/** Menus d'Analyses : dépenses, revenus, ou une épargne (chaque épargne est analysée séparément). */
+/** Analytics menus: expenses, income, or a savings fund (each fund is analysed separately). */
 enum class AnalyticsMode(val label: String, val type: TransactionType) {
     EXPENSE("Dépenses", TransactionType.EXPENSE),
     INCOME("Revenus", TransactionType.INCOME),
@@ -36,7 +36,7 @@ data class Selection(
     val mode: AnalyticsMode = AnalyticsMode.EXPENSE,
     val categoryId: Long? = null,
     val subCategoryId: Long? = null,
-    /** Épargne analysée (mode Épargnes) ; null = la première. */
+    /** Savings fund being analysed (Savings mode); null = the first one. */
     val fundId: Long? = null,
     val period: Period = Period.TWELVE,
 )
@@ -57,7 +57,7 @@ data class AnalyticsUiState(
     val values: List<Long> = emptyList(),
     val breakdown: List<BreakdownItem> = emptyList(),
     val categories: List<com.foyer.budget.data.Category> = emptyList(),
-    // ---- Mode Épargnes (une seule épargne à la fois) ----
+    // ---- Savings mode (one fund at a time) ----
     val savings: SavingsOverview = SavingsOverview(),
     val fund: SavingsLine? = null,
     val fundAllocatedCents: Long = 0,
@@ -93,7 +93,7 @@ class AnalyticsViewModel(private val repo: BudgetRepository) : ViewModel() {
         else it.copy(subCategoryId = item.subCategoryId)
     }
 
-    /** Mois de la période choisie, sans remonter avant [dataStart] (les mois vides fausseraient la moyenne). */
+    /** Months of the chosen period, not going back before [dataStart] (empty months would skew the average). */
     private fun periodMonths(period: Period, dataStart: YearMonth?, dataEnd: YearMonth?): List<YearMonth> {
         val last = maxOf(YearMonth.now(), dataEnd ?: YearMonth.now())
         val start = dataStart ?: last
@@ -140,7 +140,7 @@ class AnalyticsViewModel(private val repo: BudgetRepository) : ViewModel() {
         )
     }
 
-    /** Une épargne : alloué et dépensé sur la période, solde, et les dépenses de l'épargne (par catégorie). */
+    /** A savings fund: allocated and spent over the period, balance, and the fund's spending (per category). */
     private fun buildSavings(sel: Selection, cat: Catalog, sv: SavingsOverview): AnalyticsUiState {
         val fund = sv.line(sel.fundId) ?: sv.lines.firstOrNull()
             ?: return AnalyticsUiState(selection = sel, catalog = cat, savings = sv, title = "Épargnes")
