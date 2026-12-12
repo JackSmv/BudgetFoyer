@@ -47,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.foyer.budget.data.SyncConfig
 import com.foyer.budget.sync.SyncResult
 import com.foyer.budget.ui.components.SectionCard
-import com.foyer.budget.ui.theme.MustardDeep
+import com.foyer.budget.ui.theme.AccentDeep
 import com.foyer.budget.ui.theme.Negative
 import com.foyer.budget.ui.theme.Positive
 import java.time.Instant
@@ -85,8 +85,8 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
             val (icon, color, text) = when {
                 !config.isConfigured -> Triple(Icons.Outlined.CloudOff, MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.sync_state_not_configured))
                 status.running -> Triple(Icons.Outlined.CloudSync, MaterialTheme.colorScheme.primary, stringResource(R.string.sync_state_running))
-                status.offline && pending > 0 -> Triple(Icons.Outlined.CloudOff, MustardDeep, stringResource(R.string.sync_state_offline_pending, pending))
-                status.offline -> Triple(Icons.Outlined.CloudOff, MustardDeep, stringResource(R.string.sync_offline))
+                status.offline && pending > 0 -> Triple(Icons.Outlined.CloudOff, AccentDeep, stringResource(R.string.sync_state_offline_pending, pending))
+                status.offline -> Triple(Icons.Outlined.CloudOff, AccentDeep, stringResource(R.string.sync_offline))
                 status.lastError != null -> Triple(Icons.Outlined.ErrorOutline, Negative, status.lastError!!)
                 pending > 0 -> Triple(Icons.Outlined.CloudSync, MaterialTheme.colorScheme.primary, stringResource(R.string.sync_state_pending, pending))
                 else -> Triple(Icons.Outlined.CloudDone, Positive, stringResource(R.string.sync_state_up_to_date))

@@ -4,6 +4,8 @@ import androidx.compose.ui.platform.LocalContext
 import android.app.Activity
 import com.foyer.budget.i18n.AppLanguage
 import com.foyer.budget.i18n.L10n
+import com.foyer.budget.ui.theme.AppTheme
+import com.foyer.budget.ui.theme.ThemeStore
 import com.foyer.budget.R
 import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.InfoHint
@@ -124,6 +126,7 @@ fun SettingsScreen(
                 SyncSection(viewModel) { msg -> scope.launch { snackbar.showSnackbar(msg) } }
             }
             item { LanguageSection() }
+            item { ThemeSection() }
             item {
                 SectionCard(title = stringResource(R.string.currency)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -471,6 +474,27 @@ private fun NameDialog(
             }
         },
     )
+}
+
+/** Theme choice: applied immediately, no restart needed. */
+@Composable
+private fun ThemeSection() {
+    val context = LocalContext.current
+    SectionCard(title = stringResource(R.string.theme)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppTheme.entries.forEach { theme ->
+                FilterChip(
+                    selected = ThemeStore.theme == theme,
+                    onClick = { ThemeStore.change(context, theme) },
+                    label = { Text(stringResource(theme.labelRes)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+                    ),
+                )
+            }
+        }
+    }
 }
 
 /** Language choice: the screen restarts in the chosen language. */

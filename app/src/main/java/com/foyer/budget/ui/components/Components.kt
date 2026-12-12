@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
@@ -52,7 +53,7 @@ import com.foyer.budget.data.TransactionDetails
 import com.foyer.budget.data.TransactionType
 import com.foyer.budget.data.key
 import com.foyer.budget.data.yearMonth
-import com.foyer.budget.ui.theme.MustardDeep
+import com.foyer.budget.ui.theme.AccentDeep
 import com.foyer.budget.ui.theme.Negative
 import com.foyer.budget.ui.theme.Positive
 import java.time.YearMonth
@@ -270,8 +271,9 @@ fun AmountLine(label: String, cents: Long, color: Color = Color.Unspecified, bol
     }
 }
 
+@Composable
 fun balanceColor(cents: Long): Color = if (cents >= 0) Positive else Negative
-val PreConsumedColor = MustardDeep
+val PreConsumedColor: Color @Composable @ReadOnlyComposable get() = AccentDeep
 
 /** Simple dropdown list. */
 @Composable

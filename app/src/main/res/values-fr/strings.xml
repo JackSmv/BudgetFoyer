@@ -147,6 +147,10 @@
     <string name="keep">Garder</string>
     <string name="keep_current_values">Garder les valeurs actuelles (résolu)</string>
     <string name="language">Langue</string>
+    <string name="theme">Thème</string>
+    <string name="theme_classic">Classique</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="theme_vibrant">Vitaminé</string>
     <string name="last_sync">Dernière synchronisation : %1$s%2$s</string>
     <string name="latest_transactions">Dernières opérations</string>
     <string name="left_to_allocate">Reste à affecter</string>

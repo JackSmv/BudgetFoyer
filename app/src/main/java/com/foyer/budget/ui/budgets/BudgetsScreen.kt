@@ -77,9 +77,9 @@ import com.foyer.budget.ui.components.formatMoney
 import com.foyer.budget.ui.components.parseMoneyToCents
 import com.foyer.budget.ui.components.toColor
 import com.foyer.budget.ui.components.budgetUsageColor
-import com.foyer.budget.ui.theme.DustyBlue
-import com.foyer.budget.ui.theme.DustyBlueDeep
-import com.foyer.budget.ui.theme.Mustard
+import com.foyer.budget.ui.theme.Brand
+import com.foyer.budget.ui.theme.BrandLine
+import com.foyer.budget.ui.theme.Accent
 import com.foyer.budget.ui.theme.Negative
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
@@ -133,7 +133,7 @@ fun BudgetsScreen(
                     Button(
                         onClick = { viewModel.copyAll(report) },
                         enabled = state.previous.isNotEmpty(),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = DustyBlueDeep),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     ) {
                         Icon(Icons.Outlined.ContentCopy, null)

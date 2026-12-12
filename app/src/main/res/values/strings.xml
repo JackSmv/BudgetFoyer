@@ -148,6 +148,10 @@
     <string name="keep">Keep</string>
     <string name="keep_current_values">Keep the current values (resolved)</string>
     <string name="language">Language</string>
+    <string name="theme">Theme</string>
+    <string name="theme_classic">Classic</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_vibrant">Vibrant</string>
     <string name="last_sync">Last sync: %1$s%2$s</string>
     <string name="latest_transactions">Latest transactions</string>
     <string name="left_to_allocate">Left to allocate</string>

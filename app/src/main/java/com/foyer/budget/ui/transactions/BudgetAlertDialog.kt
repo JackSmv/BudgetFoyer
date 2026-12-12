@@ -26,7 +26,7 @@ import com.foyer.budget.data.BudgetAlert
 import com.foyer.budget.ui.components.ProgressTrack
 import com.foyer.budget.ui.components.formatMoney
 import com.foyer.budget.ui.components.label
-import com.foyer.budget.ui.theme.MustardDeep
+import com.foyer.budget.ui.theme.AccentDeep
 import com.foyer.budget.ui.theme.Negative
 
 /** Alert message shown when saving an expense close to or over the limit. */
@@ -39,7 +39,7 @@ fun BudgetAlertDialog(
     dismissLabel: String = stringResource(R.string.edit),
 ) {
     val (title, color, icon) = when (alert.level) {
-        BudgetAlert.Level.NEAR -> Triple(stringResource(R.string.budget_almost_reached), MustardDeep, Icons.Filled.WarningAmber)
+        BudgetAlert.Level.NEAR -> Triple(stringResource(R.string.budget_almost_reached), AccentDeep, Icons.Filled.WarningAmber)
         BudgetAlert.Level.REACHED -> Triple(stringResource(R.string.budget_reached), Color(0xFFD08A2E), Icons.Filled.ReportProblem)
         BudgetAlert.Level.OVER -> Triple(stringResource(R.string.budget_exceeded), Negative, Icons.Filled.ErrorOutline)
     }

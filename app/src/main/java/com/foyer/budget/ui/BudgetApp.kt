@@ -42,7 +42,6 @@ import com.foyer.budget.ui.budgets.BudgetsScreen
 import com.foyer.budget.ui.dashboard.DashboardScreen
 import com.foyer.budget.ui.history.HistoryScreen
 import com.foyer.budget.ui.settings.SettingsScreen
-import com.foyer.budget.ui.theme.DustyBlueDeep
 import com.foyer.budget.ui.transactions.EditTransactionScreen
 import com.foyer.budget.ui.transactions.TransactionsScreen
 
@@ -92,7 +91,7 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
                             label = { Text(stringResource(dest.labelRes), maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
                                 indicatorColor = MaterialTheme.colorScheme.secondary,
-                                selectedIconColor = DustyBlueDeep,
+                                selectedIconColor = MaterialTheme.colorScheme.onSecondary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
                             ),
                         )
@@ -105,7 +104,7 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
                 FloatingActionButton(
                     onClick = { navController.navigate(Routes.edit()) },
                     containerColor = MaterialTheme.colorScheme.secondary,
-                    contentColor = DustyBlueDeep,
+                    contentColor = MaterialTheme.colorScheme.onSecondary,
                 ) {
                     Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_transaction))
                 }

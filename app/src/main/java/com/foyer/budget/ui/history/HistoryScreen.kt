@@ -54,9 +54,9 @@ import com.foyer.budget.ui.components.balanceColor
 import com.foyer.budget.ui.components.formatMoney
 import com.foyer.budget.ui.components.label
 import com.foyer.budget.ui.components.shortLabel
-import com.foyer.budget.ui.theme.DustyBlue
-import com.foyer.budget.ui.theme.DustyBlueDeep
-import com.foyer.budget.ui.theme.Mustard
+import com.foyer.budget.ui.theme.Brand
+import com.foyer.budget.ui.theme.BrandLine
+import com.foyer.budget.ui.theme.Accent
 import java.time.YearMonth
 
 private enum class HistoryMode(@StringRes val labelRes: Int) { ALL(R.string.all_months), MONTH(R.string.by_month) }
@@ -89,7 +89,7 @@ fun HistoryScreen(
                     shape = SegmentedButtonDefaults.itemShape(i, HistoryMode.entries.size),
                     colors = SegmentedButtonDefaults.colors(
                         activeContainerColor = MaterialTheme.colorScheme.secondary,
-                        activeContentColor = DustyBlueDeep,
+                        activeContentColor = MaterialTheme.colorScheme.onSecondary,
                     ),
                 ) { Text(stringResource(m.labelRes)) }
             }
@@ -109,20 +109,20 @@ fun HistoryScreen(
             item {
                 SectionCard(title = stringResource(R.string.monthly_flows)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        LegendItem(DustyBlue, stringResource(R.string.income))
-                        LegendItem(Mustard, stringResource(R.string.expenses))
-                        LegendItem(DustyBlueDeep, stringResource(R.string.balance))
+                        LegendItem(Brand, stringResource(R.string.income))
+                        LegendItem(Accent, stringResource(R.string.expenses))
+                        LegendItem(BrandLine, stringResource(R.string.balance))
                     }
                     Spacer(Modifier.height(12.dp))
                     LinkedChartArea { link ->
                     BarChart(
                         labels = months.map { it.month.shortLabel() },
                         series = listOf(
-                            ChartSeries(DustyBlue, months.map { it.incomeCents }),
-                            ChartSeries(Mustard, months.map { it.expenseCents }),
+                            ChartSeries(Brand, months.map { it.incomeCents }),
+                            ChartSeries(Accent, months.map { it.expenseCents }),
                         ),
                         line = months.map { it.balanceCents },
-                        lineColor = DustyBlueDeep,
+                        lineColor = BrandLine,
                         selectedIndex = selIndex,
                         onSelect = { selected = it },
                         height = 220.dp,
