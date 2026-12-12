@@ -147,6 +147,10 @@
     <string name="keep">Tazony</string>
     <string name="keep_current_values">Tazony ny sanda ankehitriny (voavaha)</string>
     <string name="language">Fiteny</string>
+    <string name="theme">Loko</string>
+    <string name="theme_classic">Mahazatra</string>
+    <string name="theme_dark">Maizina</string>
+    <string name="theme_vibrant">Mamirapiratra</string>
     <string name="last_sync">Fampitoviana farany: %1$s%2$s</string>
     <string name="latest_transactions">Hetsika farany</string>
     <string name="left_to_allocate">Sisa tsy voazara</string>

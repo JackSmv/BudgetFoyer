@@ -57,9 +57,9 @@ import com.foyer.budget.ui.components.formatMoney
 import com.foyer.budget.ui.components.label
 import com.foyer.budget.ui.components.shortLabel
 import com.foyer.budget.ui.components.toColor
-import com.foyer.budget.ui.theme.DustyBlue
-import com.foyer.budget.ui.theme.DustyBlueDeep
-import com.foyer.budget.ui.theme.Mustard
+import com.foyer.budget.ui.theme.Brand
+import com.foyer.budget.ui.theme.BrandLine
+import com.foyer.budget.ui.theme.Accent
 
 @Composable
 fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewModelProvider.Factory)) {
@@ -67,8 +67,8 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
     val sel = state.selection
     val savingsMode = sel.mode == AnalyticsMode.SAVINGS
     val barColor = when (sel.mode) {
-        AnalyticsMode.EXPENSE -> Mustard
-        AnalyticsMode.INCOME -> DustyBlue
+        AnalyticsMode.EXPENSE -> Accent
+        AnalyticsMode.INCOME -> Brand
         AnalyticsMode.SAVINGS -> SavingsColor
     }
     var selectedIndex by remember(state.months.size, sel) { mutableStateOf<Int?>(null) }
@@ -84,7 +84,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                             selected = sel.mode == m,
                             onClick = { viewModel.setMode(m) },
                             shape = SegmentedButtonDefaults.itemShape(i, AnalyticsMode.entries.size),
-                            colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondary, activeContentColor = DustyBlueDeep),
+                            colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondary, activeContentColor = MaterialTheme.colorScheme.onSecondary),
                         ) { Text(label) }
                     }
                 }
@@ -162,7 +162,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         LegendItem(barColor, sel.mode.label)
-                        LegendItem(DustyBlueDeep, stringResource(R.string.average), dashed = true)
+                        LegendItem(BrandLine, stringResource(R.string.average), dashed = true)
                     }
                     Spacer(Modifier.height(8.dp))
                     LinkedChartArea { link ->
@@ -170,7 +170,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                             labels = state.months.map { it.shortLabel() },
                             series = listOf(ChartSeries(barColor, state.values)),
                             average = state.averageCents.takeIf { it > 0 },
-                            averageColor = DustyBlueDeep,
+                            averageColor = BrandLine,
                             selectedIndex = selectedIndex,
                             onSelect = { selectedIndex = it },
                             link = link,

@@ -7,6 +7,7 @@ import com.foyer.budget.data.SettingsStore
 import com.foyer.budget.i18n.L10n
 import com.foyer.budget.sync.SyncScheduler
 import com.foyer.budget.ui.components.MoneySettings
+import com.foyer.budget.ui.theme.ThemeStore
 
 class BudgetApplication : Application() {
     val repository: BudgetRepository by lazy {
@@ -19,6 +20,7 @@ class BudgetApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         L10n.init(this)
+        ThemeStore.init(this)
         MoneySettings.currencyCode = repository.settings.currency.value
         if (repository.settings.syncConfig.value.isConfigured) {
             SyncScheduler.schedulePeriodic(this)

@@ -26,9 +26,9 @@ import com.foyer.budget.data.TransactionType
 import com.foyer.budget.ui.components.BarChart
 import com.foyer.budget.ui.components.ChartSeries
 import com.foyer.budget.ui.components.LegendItem
-import com.foyer.budget.ui.theme.DustyBlue
-import com.foyer.budget.ui.theme.DustyBlueDeep
-import com.foyer.budget.ui.theme.Mustard
+import com.foyer.budget.ui.theme.Brand
+import com.foyer.budget.ui.theme.BrandLine
+import com.foyer.budget.ui.theme.Accent
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -123,9 +123,9 @@ private fun DailyFlowCard(s: MonthSummary) {
 
     SectionCard(title = stringResource(R.string.daily_flow)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            LegendItem(DustyBlue, stringResource(R.string.income))
-            LegendItem(Mustard, stringResource(R.string.expenses))
-            LegendItem(DustyBlueDeep, stringResource(R.string.cumulative_balance))
+            LegendItem(Brand, stringResource(R.string.income))
+            LegendItem(Accent, stringResource(R.string.expenses))
+            LegendItem(BrandLine, stringResource(R.string.cumulative_balance))
         }
         Spacer(Modifier.height(12.dp))
         if (txs.isEmpty() && s.savingsAllocatedCents == 0L) {
@@ -134,9 +134,9 @@ private fun DailyFlowCard(s: MonthSummary) {
             LinkedChartArea { link ->
             BarChart(
                 labels = labels,
-                series = listOf(ChartSeries(DustyBlue, income.toList()), ChartSeries(Mustard, expense.toList())),
+                series = listOf(ChartSeries(Brand, income.toList()), ChartSeries(Accent, expense.toList())),
                 line = cumulative,
-                lineColor = DustyBlueDeep,
+                lineColor = BrandLine,
                 selectedIndex = selected,
                 onSelect = { selected = it },
                 height = 200.dp,

@@ -87,7 +87,7 @@ import com.foyer.budget.ui.components.SectionCard
 import com.foyer.budget.ui.components.formatMoney
 import com.foyer.budget.ui.components.label
 import com.foyer.budget.ui.components.toColor
-import com.foyer.budget.ui.theme.DustyBlueDeep
+import com.foyer.budget.ui.theme.BrandLine
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -152,7 +152,7 @@ fun EditTransactionScreen(
                             shape = SegmentedButtonDefaults.itemShape(i, 2),
                             colors = SegmentedButtonDefaults.colors(
                                 activeContainerColor = MaterialTheme.colorScheme.secondary,
-                                activeContentColor = DustyBlueDeep,
+                                activeContentColor = MaterialTheme.colorScheme.onSecondary,
                             ),
                         ) { Text(label) }
                     }

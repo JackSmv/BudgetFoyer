@@ -35,9 +35,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.foyer.budget.data.MonthSummary
-import com.foyer.budget.ui.theme.DustyBlue
-import com.foyer.budget.ui.theme.DustyBlueDeep
-import com.foyer.budget.ui.theme.Mustard
+import com.foyer.budget.ui.theme.Brand
+import com.foyer.budget.ui.theme.LocalBrandColors
+import com.foyer.budget.ui.theme.Accent
 import com.foyer.budget.ui.theme.Negative
 import com.foyer.budget.ui.theme.Positive
 
@@ -49,7 +49,7 @@ fun HeroSummaryCard(s: MonthSummary, modifier: Modifier = Modifier, savings: Sav
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(DustyBlueDeep, DustyBlue, Color(0xFF7D9BB5))))
+            .background(Brush.linearGradient(LocalBrandColors.current.heroGradient))
             .padding(22.dp),
     ) {
         Column {
@@ -70,15 +70,15 @@ fun HeroSummaryCard(s: MonthSummary, modifier: Modifier = Modifier, savings: Sav
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(DustyBlueDeep.copy(alpha = 0.45f))
-                        .border(1.dp, Mustard.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                        .background(LocalBrandColors.current.heroShade)
+                        .border(1.dp, Accent.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
                         .padding(12.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.HourglassBottom, null, tint = Mustard, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.HourglassBottom, null, tint = Accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.already_consumed_before_month), color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        Text("−" + formatMoney(s.preConsumedCents), color = Mustard, fontWeight = FontWeight.Bold)
+                        Text("−" + formatMoney(s.preConsumedCents), color = Accent, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(4.dp))
                     Row {
@@ -101,8 +101,8 @@ private fun HeroStat(label: String, cents: Long, icon: ImageVector, modifier: Mo
         modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.14f)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(30.dp).clip(CircleShape).background(Mustard), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = DustyBlueDeep, modifier = Modifier.size(18.dp))
+        Box(Modifier.size(30.dp).clip(CircleShape).background(Accent), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = LocalBrandColors.current.onHeroAccent, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(8.dp))
         Column {

@@ -58,8 +58,8 @@ import com.foyer.budget.ui.components.TransactionRow
 import com.foyer.budget.ui.components.formatMoney
 import com.foyer.budget.ui.components.percent
 import com.foyer.budget.ui.components.toColor
-import com.foyer.budget.ui.theme.DustyBlue
-import com.foyer.budget.ui.theme.Mustard
+import com.foyer.budget.ui.theme.Brand
+import com.foyer.budget.ui.theme.Accent
 
 @Composable
 fun DashboardScreen(
@@ -105,11 +105,11 @@ fun DashboardScreen(
 private fun FixedVariableCard(s: MonthSummary) {
     if (s.expenseCents == 0L) return
     SectionCard(title = stringResource(R.string.fixed_variable_expenses)) {
-        SplitBar(listOf(DustyBlue to s.fixedCents, Mustard to s.variableCents))
+        SplitBar(listOf(Brand to s.fixedCents, Accent to s.variableCents))
         Spacer(Modifier.height(12.dp))
         Row(Modifier, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            KindStat(stringResource(R.string.fixed_expenses), s.fixedCents, s.expenseCents, DustyBlue)
-            KindStat(stringResource(R.string.variable_expenses), s.variableCents, s.expenseCents, Mustard)
+            KindStat(stringResource(R.string.fixed_expenses), s.fixedCents, s.expenseCents, Brand)
+            KindStat(stringResource(R.string.variable_expenses), s.variableCents, s.expenseCents, Accent)
         }
     }
 }

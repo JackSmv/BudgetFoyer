@@ -68,10 +68,11 @@ fun com.foyer.budget.data.CategoryLine.subColor(line: com.foyer.budget.data.SubL
 fun Color.toArgbLong(): Long = toArgb().toLong() and 0xFFFFFFFFL
 
 /** Color of a budget progress bar: green, yellow, blue, red (over budget). */
+@androidx.compose.runtime.Composable
 fun budgetUsageColor(spentCents: Long, budgetCents: Long): Color =
     when (com.foyer.budget.data.budgetUsage(spentCents, budgetCents)) {
         com.foyer.budget.data.BudgetUsage.LOW -> com.foyer.budget.ui.theme.Positive
-        com.foyer.budget.data.BudgetUsage.MEDIUM -> com.foyer.budget.ui.theme.Mustard
-        com.foyer.budget.data.BudgetUsage.HIGH -> com.foyer.budget.ui.theme.DustyBlue
+        com.foyer.budget.data.BudgetUsage.MEDIUM -> com.foyer.budget.ui.theme.Caution
+        com.foyer.budget.data.BudgetUsage.HIGH -> com.foyer.budget.ui.theme.Brand
         com.foyer.budget.data.BudgetUsage.OVER -> com.foyer.budget.ui.theme.Negative
     }
