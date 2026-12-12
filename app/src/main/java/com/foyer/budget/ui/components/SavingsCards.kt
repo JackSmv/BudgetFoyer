@@ -142,6 +142,7 @@ fun FundChart(savings: SavingsOverview, l: SavingsLine, months: List<YearMonth> 
         LegendItem(MaterialTheme.colorScheme.primary, "Solde")
     }
     Spacer(Modifier.height(8.dp))
+    LinkedChartArea { link ->
     BarChart(
         labels = months.map { it.shortLabel() },
         series = listOf(
@@ -153,13 +154,15 @@ fun FundChart(savings: SavingsOverview, l: SavingsLine, months: List<YearMonth> 
         selectedIndex = selected,
         onSelect = { selected = it },
         height = 180.dp,
+        link = link,
     )
     selected?.let { i ->
         Text(
             "${months[i].label()} : +${formatMoney(savings.allocatedIn(l.id, months[i]))} / " +
                 "−${formatMoney(savings.spentIn(l.id, months[i]))} · solde ${formatMoney(balances[i])}",
-            style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp).chartLinkTarget(link, i),
         )
+    }
     }
 }
 

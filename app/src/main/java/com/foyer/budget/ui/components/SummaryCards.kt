@@ -137,7 +137,7 @@ fun BudgetOverviewCard(s: MonthSummary, onOpen: (() -> Unit)? = null) {
             Text("${percent(s.budgetedSpentCents, s.totalBudgetCents)} %", fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
-        ProgressTrack(ratio, if (ratio > 1f) Negative else if (ratio > 0.85f) Mustard else DustyBlue, height = 10.dp)
+        ProgressTrack(ratio, budgetUsageColor(s.budgetedSpentCents, s.totalBudgetCents), height = 10.dp)
         Spacer(Modifier.height(12.dp))
         AmountLine("Revenus nets disponibles", s.netAvailableCents)
         AmountLine("Total budgété", s.totalBudgetCents)

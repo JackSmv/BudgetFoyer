@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,26 +46,74 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
 
-/** Graphique en anneau : chaque part est une couleur. */
+/**
+ * Graphique en anneau : chaque part est une couleur. Avec [onSelect], toucher une part la met en avant
+ * (les autres s'estompent) et, avec [link], un trait la relie à sa ligne de légende ([chartLinkTarget]).
+ */
 @Composable
-fun DonutChart(slices: List<Pair<Color, Long>>, modifier: Modifier = Modifier, thickness: Dp = 24.dp) {
+fun DonutChart(
+    slices: List<Pair<Color, Long>>,
+    modifier: Modifier = Modifier,
+    thickness: Dp = 24.dp,
+    selectedIndex: Int? = null,
+    onSelect: ((Int?) -> Unit)? = null,
+    link: ChartLink? = null,
+) {
     val total = slices.sumOf { it.second }.toFloat()
     val track = MaterialTheme.colorScheme.surfaceVariant
-    Canvas(modifier) {
+    val density = LocalDensity.current
+    // Angle de départ et balayage de chaque part (en degrés, 0 = en haut).
+    val arcs = remember(slices) {
+        var start = 0f
+        slices.map { (_, v) -> val sweep = if (total > 0f) v / total * 360f else 0f; (start to sweep).also { start += sweep } }
+    }
+    val sel = selectedIndex?.takeIf { it in slices.indices }
+    Canvas(
+        modifier
+            .chartLinkSource(link, sel, sel?.let { slices[it].first } ?: Color.Transparent) { c ->
+                val i = sel ?: return@chartLinkSource null
+                val (start, sweep) = arcs[i]
+                val stroke = with(density) { thickness.toPx() }
+                val w = c.size.width.toFloat(); val h = c.size.height.toFloat()
+                val outer = (min(w, h) - stroke * 1.3f) / 2f + stroke * 0.65f
+                val rad = Math.toRadians((start + sweep / 2f - 90f).toDouble())
+                val dir = Offset(kotlin.math.cos(rad).toFloat(), kotlin.math.sin(rad).toFloat())
+                val center = Offset(w / 2f, h / 2f)
+                (center + dir * outer) to (center + dir * (outer + with(density) { 10.dp.toPx() }))
+            }
+            .then(
+                if (onSelect == null) Modifier else Modifier.pointerInput(arcs, sel) {
+                    detectTapGestures { pos ->
+                        val stroke = thickness.toPx()
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val r = (min(size.width, size.height) - stroke * 1.3f) / 2f
+                        val d = (pos - center).getDistance()
+                        val slop = 12.dp.toPx()
+                        if (d < r - stroke - slop || d > r + stroke + slop) { onSelect(null); return@detectTapGestures }
+                        val angle = (Math.toDegrees(kotlin.math.atan2((pos.y - center.y).toDouble(), (pos.x - center.x).toDouble())).toFloat() + 90f + 360f) % 360f
+                        val i = arcs.indexOfFirst { (s, sw) -> sw > 0f && angle >= s && angle < s + sw }
+                        onSelect(if (i < 0 || i == sel) null else i)
+                    }
+                },
+            ),
+    ) {
         val stroke = thickness.toPx()
-        val diameter = size.minDimension - stroke
+        val diameter = size.minDimension - stroke * 1.3f
         val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
         val arcSize = Size(diameter, diameter)
         drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
         if (total <= 0f) return@Canvas
         val gap = if (slices.count { it.second > 0 } > 1) 1.5f else 0f
-        var start = -90f
-        slices.forEach { (color, value) ->
-            val sweep = value / total * 360f
+        slices.forEachIndexed { i, (color, _) ->
+            val (start, sweep) = arcs[i]
             if (sweep > gap) {
-                drawArc(color, start + gap / 2, sweep - gap, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
+                val isSel = sel == i
+                drawArc(
+                    color.copy(alpha = if (sel == null || isSel) 1f else 0.35f),
+                    start - 90f + gap / 2, sweep - gap, false, topLeft, arcSize,
+                    style = Stroke(if (isSel) stroke * 1.3f else stroke, cap = StrokeCap.Butt),
+                )
             }
-            start += sweep
         }
     }
 }
@@ -79,13 +128,17 @@ fun PercentBarRow(
     modifier: Modifier = Modifier,
     caption: String? = null,
     onClick: (() -> Unit)? = null,
+    /** Ligne mise en avant (part sélectionnée dans le graphique). */
+    highlighted: Boolean = false,
 ) {
     val fraction = if (total > 0) (value.toFloat() / total).coerceIn(0f, 1f) else 0f
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 6.dp),
+            .clip(MaterialTheme.shapes.small)
+            .then(if (highlighted) Modifier.background(color.copy(alpha = 0.14f)) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 6.dp, horizontal = if (highlighted) 6.dp else 0.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ColorDot(color)
@@ -174,6 +227,9 @@ fun BarChart(
     height: Dp = 200.dp,
     /** Barre à amener en vue à l'ouverture (à droite de l'écran) ; null = la dernière. */
     scrollToIndex: Int? = null,
+    /** Relie la barre sélectionnée à son détail (marqué avec [chartLinkTarget] et la même clé : l'index). */
+    link: ChartLink? = null,
+    linkColor: Color = MaterialTheme.colorScheme.primary,
 ) {
     val n = labels.size
     if (n == 0) {
@@ -192,6 +248,7 @@ fun BarChart(
         val contentWidth = max(maxWidth.value, minGroup.value * n).dp
         val scroll = rememberScrollState()
         val viewportPx = with(LocalDensity.current) { maxWidth.toPx() }
+        val density = LocalDensity.current.density
         LaunchedEffect(scroll.maxValue, scrollToIndex) {
             val target = if (scrollToIndex == null) scroll.maxValue else {
                 val groupPx = (scroll.maxValue + viewportPx) / n
@@ -205,6 +262,13 @@ fun BarChart(
                 Modifier
                     .width(contentWidth)
                     .height(height)
+                    .chartLinkSource(link, selectedIndex?.takeIf { it in 0 until n }, linkColor) { c ->
+                        val i = selectedIndex ?: return@chartLinkSource null
+                        val groupW = c.size.width.toFloat() / n
+                        val x = i * groupW + groupW / 2f
+                        val bottom = c.size.height.toFloat()
+                        Offset(x, bottom) to Offset(x, bottom + 6.dp.value * density)
+                    }
                     .pointerInput(n) {
                         detectTapGestures { pos ->
                             onSelect((pos.x / (size.width.toFloat() / n)).toInt().coerceIn(0, n - 1))

@@ -1,5 +1,7 @@
 package com.foyer.budget.ui.history
 
+import com.foyer.budget.ui.components.chartLinkTarget
+import com.foyer.budget.ui.components.LinkedChartArea
 import com.foyer.budget.data.SavingsOverview
 import com.foyer.budget.ui.components.SavingsColor
 import com.foyer.budget.ui.components.SavingsMonthCard
@@ -126,6 +128,7 @@ private fun DailyFlowCard(s: MonthSummary) {
         if (txs.isEmpty() && s.savingsAllocatedCents == 0L) {
             EmptyState("Aucune opération ce mois-ci.")
         } else {
+            LinkedChartArea { link ->
             BarChart(
                 labels = labels,
                 series = listOf(ChartSeries(DustyBlue, income.toList()), ChartSeries(Mustard, expense.toList())),
@@ -136,16 +139,19 @@ private fun DailyFlowCard(s: MonthSummary) {
                 height = 200.dp,
                 // Mois en cours : afficher jusqu'à aujourd'hui ; mois passé : la fin du mois.
                 scrollToIndex = java.time.LocalDate.now().takeIf { java.time.YearMonth.from(it) == s.month }?.let(::index),
+                link = link,
             )
             selected?.let { i ->
                 Spacer(Modifier.height(10.dp))
                 Text(
                     if (labels[i] == "Avant") "Avant le 1er" else "${labels[i]} ${s.month.label()}",
                     style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.chartLinkTarget(link, i),
                 )
                 AmountLine("Revenus", income[i])
                 AmountLine("Dépenses", expense[i])
                 AmountLine("Solde cumulé", cumulative[i], balanceColor(cumulative[i]), bold = true)
+            }
             }
         }
     }

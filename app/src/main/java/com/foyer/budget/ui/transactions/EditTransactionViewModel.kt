@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,6 +63,15 @@ data class EditForm(
     val budgetMonth: YearMonth get() = date.yearMonth.let { if (nextMonth) it.plusMonths(1) else it }
 }
 
+/**
+ * Date proposée pour une nouvelle opération du mois budgétaire [selected] :
+ * aujourd'hui pour le mois en cours ou le mois prochain (dépense « déjà consommée »), sinon le 1er du mois.
+ */
+fun defaultDateFor(selected: YearMonth, today: LocalDate = LocalDate.now()): LocalDate = when (selected) {
+    today.yearMonth, today.yearMonth.plusMonths(1) -> today
+    else -> selected.atDay(1)
+}
+
 class EditTransactionViewModel(
     savedStateHandle: SavedStateHandle,
     private val repo: BudgetRepository,
@@ -94,15 +104,25 @@ class EditTransactionViewModel(
                 }
             }
         } else {
-            val selected = repo.selectedMonth.value
-            val today = LocalDate.now()
-            val date = when (selected) {
-                today.yearMonth -> today
-                // On consulte le mois prochain : c'est typiquement une dépense « déjà consommée ».
-                today.yearMonth.plusMonths(1) -> today
-                else -> selected.atDay(1)
-            }
+            val date = defaultDateFor(repo.selectedMonth.value)
             _form.value = EditForm(date = date, nextMonth = defaultNextMonth(TransactionType.EXPENSE, date))
+            // Ouvert depuis un budget : intitulé, montant restant et description déjà remplis.
+            val subId = savedStateHandle.get<Long>("sub") ?: -1L
+            if (subId > 0) {
+                val amount = savedStateHandle.get<Long>("amount") ?: -1L
+                viewModelScope.launch {
+                    val sub = repo.catalog.first().sub(subId) ?: return@launch
+                    val note = repo.budgets(repo.selectedMonth.value).first()
+                        .firstOrNull { it.subCategoryId == subId }?.description.orEmpty()
+                    _form.update {
+                        it.copy(
+                            categoryId = sub.categoryId, subCategoryId = sub.id,
+                            amount = if (amount > 0) centsToInput(amount) else it.amount,
+                            note = note,
+                        )
+                    }
+                }
+            }
         }
     }
 

@@ -66,3 +66,12 @@ fun com.foyer.budget.data.CategoryLine.subColor(line: com.foyer.budget.data.SubL
     else subCategoryColor(colorArgb, subs.filter { it.sub != null }.indexOfFirst { it.sub?.id == line.sub.id })
 
 fun Color.toArgbLong(): Long = toArgb().toLong() and 0xFFFFFFFFL
+
+/** Couleur de la barre de progression d'un budget : vert, jaune, bleu, rouge (dépassement). */
+fun budgetUsageColor(spentCents: Long, budgetCents: Long): Color =
+    when (com.foyer.budget.data.budgetUsage(spentCents, budgetCents)) {
+        com.foyer.budget.data.BudgetUsage.LOW -> com.foyer.budget.ui.theme.Positive
+        com.foyer.budget.data.BudgetUsage.MEDIUM -> com.foyer.budget.ui.theme.Mustard
+        com.foyer.budget.data.BudgetUsage.HIGH -> com.foyer.budget.ui.theme.DustyBlue
+        com.foyer.budget.data.BudgetUsage.OVER -> com.foyer.budget.ui.theme.Negative
+    }

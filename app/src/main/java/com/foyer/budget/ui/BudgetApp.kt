@@ -52,9 +52,11 @@ private enum class TopLevel(val route: String, val label: String, val icon: Imag
 }
 
 private object Routes {
-    const val EDIT = "edit?id={id}"
+    const val EDIT = "edit?id={id}&sub={sub}&amount={amount}"
     const val SETTINGS = "settings"
     fun edit(id: Long? = null) = if (id == null) "edit" else "edit?id=$id"
+    /** Nouvelle opération préremplie depuis le budget d'un intitulé. */
+    fun editFromBudget(subId: Long, amountCents: Long?) = "edit?sub=$subId&amount=${amountCents ?: -1}"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -126,7 +128,11 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
             composable(TopLevel.Transactions.route) {
                 Refreshable { TransactionsScreen(onEdit = { navController.navigate(Routes.edit(it)) }) }
             }
-            composable(TopLevel.Budgets.route) { Refreshable { BudgetsScreen() } }
+            composable(TopLevel.Budgets.route) {
+                Refreshable {
+                    BudgetsScreen(onNewOperation = { sub, amount -> navController.navigate(Routes.editFromBudget(sub, amount)) })
+                }
+            }
             composable(TopLevel.History.route) {
                 Refreshable { HistoryScreen(onEdit = { navController.navigate(Routes.edit(it)) }) }
             }
@@ -134,7 +140,9 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
             composable(Routes.SETTINGS) { Refreshable { SettingsScreen(onBack = { navController.popBackStack() }) } }
             composable(
                 route = Routes.EDIT,
-                arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
+                arguments = listOf("id", "sub", "amount").map { name ->
+                    navArgument(name) { type = NavType.LongType; defaultValue = -1L }
+                },
             ) {
                 EditTransactionScreen(onDone = { navController.popBackStack() })
             }

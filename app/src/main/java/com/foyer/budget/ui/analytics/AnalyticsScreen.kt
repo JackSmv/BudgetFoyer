@@ -1,5 +1,10 @@
 package com.foyer.budget.ui.analytics
 
+import com.foyer.budget.ui.components.percent
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.width
+import com.foyer.budget.ui.components.chartLinkTarget
+import com.foyer.budget.ui.components.LinkedChartArea
 import com.foyer.budget.ui.components.FundChart
 import com.foyer.budget.ui.components.SavingsColor
 import androidx.compose.foundation.layout.Arrangement
@@ -157,20 +162,23 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                         LegendItem(DustyBlueDeep, "Moyenne", dashed = true)
                     }
                     Spacer(Modifier.height(8.dp))
-                    BarChart(
-                        labels = state.months.map { it.shortLabel() },
-                        series = listOf(ChartSeries(barColor, state.values)),
-                        average = state.averageCents.takeIf { it > 0 },
-                        averageColor = DustyBlueDeep,
-                        selectedIndex = selectedIndex,
-                        onSelect = { selectedIndex = it },
-                    )
-                    selectedIndex?.let { i ->
-                        Text(
-                            "${state.months[i].label()} : ${formatMoney(state.values[i])}",
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(top = 8.dp),
+                    LinkedChartArea { link ->
+                        BarChart(
+                            labels = state.months.map { it.shortLabel() },
+                            series = listOf(ChartSeries(barColor, state.values)),
+                            average = state.averageCents.takeIf { it > 0 },
+                            averageColor = DustyBlueDeep,
+                            selectedIndex = selectedIndex,
+                            onSelect = { selectedIndex = it },
+                            link = link,
                         )
+                        selectedIndex?.let { i ->
+                            Text(
+                                "${state.months[i].label()} : ${formatMoney(state.values[i])}",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(top = 10.dp).chartLinkTarget(link, i),
+                            )
+                        }
                     }
                 }
             }
@@ -187,28 +195,44 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                             EmptyState(if (savingsMode) "Aucune dépense sur cette épargne sur la période." else "Aucune donnée sur la période.")
                             return@SectionCard
                         }
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            DonutChart(state.breakdown.map { it.colorArgb.toColor() to it.totalCents }, Modifier.size(150.dp))
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Sur la période", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(formatMoney(state.breakdownTotal), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        var slice by remember(state.breakdown) { mutableStateOf<Int?>(null) }
+                        LinkedChartArea { link ->
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                DonutChart(
+                                    state.breakdown.map { it.colorArgb.toColor() to it.totalCents }, Modifier.size(150.dp),
+                                    selectedIndex = slice, onSelect = { slice = it }, link = link,
+                                )
+                                val picked = slice?.let(state.breakdown::getOrNull)
+                                Column(Modifier.width(90.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        picked?.name ?: "Sur la période", style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        picked?.let { "${percent(it.totalCents, state.breakdownTotal)} %" } ?: formatMoney(state.breakdownTotal),
+                                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        if (!savingsMode) Text(
-                            "Touchez une ligne pour voir son évolution.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        state.breakdown.forEach { b ->
-                            val drillable = !savingsMode && (if (sel.categoryId == null) b.categoryId != null else b.subCategoryId != null)
-                            PercentBarRow(
-                                label = b.name,
-                                color = b.colorArgb.toColor(),
-                                value = b.totalCents,
-                                total = state.breakdownTotal,
-                                onClick = if (drillable) ({ viewModel.drill(b) }) else null,
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                if (savingsMode) "Touchez l'anneau pour repérer une dépense."
+                                else "Touchez l'anneau pour repérer une ligne, une ligne pour voir son évolution.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            state.breakdown.forEachIndexed { i, b ->
+                                val drillable = !savingsMode && (if (sel.categoryId == null) b.categoryId != null else b.subCategoryId != null)
+                                PercentBarRow(
+                                    label = b.name,
+                                    color = b.colorArgb.toColor(),
+                                    value = b.totalCents,
+                                    total = state.breakdownTotal,
+                                    onClick = if (drillable) ({ viewModel.drill(b) }) else null,
+                                    highlighted = slice == i,
+                                    modifier = Modifier.chartLinkTarget(link, i),
+                                )
+                            }
                         }
                     }
                 }

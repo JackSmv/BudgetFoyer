@@ -94,11 +94,14 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     action: (@Composable () -> Unit)? = null,
+    /** Bordure facultative (ex. rouge pour une catégorie au budget dépassé). */
+    border: androidx.compose.foundation.BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         shape = MaterialTheme.shapes.large,
+        border = border,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
         Column(Modifier.padding(18.dp)) {
