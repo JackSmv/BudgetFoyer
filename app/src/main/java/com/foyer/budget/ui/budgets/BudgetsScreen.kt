@@ -81,6 +81,8 @@ import com.foyer.budget.ui.theme.Brand
 import com.foyer.budget.ui.theme.BrandLine
 import com.foyer.budget.ui.theme.Accent
 import com.foyer.budget.ui.theme.Negative
+import com.foyer.budget.ui.theme.Positive
+import androidx.compose.foundation.lazy.LazyListScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -111,6 +113,8 @@ fun BudgetsScreen(
     var editing by remember { mutableStateOf<SubLine?>(null) }
     var sending by remember { mutableStateOf<SubLine?>(null) }
     var expanded by rememberSaveable { mutableStateOf(setOf<Long>()) }
+    /** Expense kinds whose unallocated categories are currently shown. */
+    var showUnallocatedKinds by rememberSaveable { mutableStateOf(setOf<String>()) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val report: (Int) -> Unit = { n ->
@@ -142,31 +146,56 @@ fun BudgetsScreen(
                     }
                 }
                 CategoryKind.expenseKinds.forEach { kind ->
-                    val lines = s.expenseLines.filter { it.kind == kind && it.category != null }
+                    // Allocated categories first, then the unallocated ones (collapsed by default), each in alphabetical order.
+                    val lines = s.expenseLines.filter { it.kind == kind && it.category != null }.sortedWith(compareBy(frenchOrder) { it.name })
                     if (lines.isEmpty()) return@forEach
+                    val allocated = lines.filter { it.budgetCents != null }
+                    val unallocated = lines.filter { it.budgetCents == null }
+                    val showUnallocated = kind.name in showUnallocatedKinds
+                    val toggleUnallocated = {
+                        showUnallocatedKinds = if (showUnallocated) showUnallocatedKinds - kind.name else showUnallocatedKinds + kind.name
+                    }
                     item(key = "k$kind") {
-                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp)) {
-                            Text(kind.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                            Text(
-                                formatMoney(lines.sumOf { it.budgetCents ?: 0 }),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        KindHeader(
+                            label = kind.label,
+                            allocatedCents = lines.sumOf { it.budgetCents ?: 0 },
+                            spentCents = lines.sumOf { it.totalCents },
+                        )
+                    }
+                    val card: LazyListScope.(List<CategoryLine>) -> Unit = { group ->
+                        items(group, key = { "c${it.category!!.id}" }) { line ->
+                            val id = line.category!!.id
+                            CategoryBudgetCard(
+                                line = line,
+                                previous = state.previous,
+                                expanded = id in expanded,
+                                onToggle = { expanded = if (id in expanded) expanded - id else expanded + id },
+                                onCopyCategory = { viewModel.copyCategory(id, report) },
+                                onCopySub = { subId -> viewModel.copySub(subId, report) },
+                                onEditSub = { editing = it },
+                                onAdjustSub = { sub -> sub.sub?.let { onNewOperation(it.id, sub.remainingCents) } },
+                                onSendSub = { sending = it },
                             )
                         }
                     }
-                    items(lines, key = { "c${it.category!!.id}" }) { line ->
-                        val id = line.category!!.id
-                        CategoryBudgetCard(
-                            line = line,
-                            previous = state.previous,
-                            expanded = id in expanded,
-                            onToggle = { expanded = if (id in expanded) expanded - id else expanded + id },
-                            onCopyCategory = { viewModel.copyCategory(id, report) },
-                            onCopySub = { subId -> viewModel.copySub(subId, report) },
-                            onEditSub = { editing = it },
-                            onAdjustSub = { sub -> sub.sub?.let { onNewOperation(it.id, sub.remainingCents) } },
-                            onSendSub = { sending = it },
-                        )
+                    card(allocated)
+                    if (unallocated.isNotEmpty()) {
+                        // Separator between the two groups; repeated at the end when the unallocated ones are shown.
+                        item(key = "u$kind") {
+                            UnallocatedSeparator(showUnallocated, unallocated.size, toggleUnallocated)
+                        }
+                        if (showUnallocated) {
+                            card(unallocated)
+                            item(key = "u2$kind") {
+                                UnallocatedToggle(
+                                    shown = true,
+                                    showLabel = "",
+                                    hideLabel = stringResource(R.string.hide_unallocated_categories),
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    onToggle = toggleUnallocated,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -415,7 +444,11 @@ private fun CategoryBudgetCard(
                 }
                 val toggle: @Composable () -> Unit = {
                     HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    UnallocatedToggle(showUnallocated, unallocated.size) { showUnallocated = !showUnallocated }
+                    UnallocatedToggle(
+                        shown = showUnallocated,
+                        showLabel = stringResource(R.string.show_unallocated, unallocated.size),
+                        hideLabel = stringResource(R.string.hide_unallocated),
+                    ) { showUnallocated = !showUnallocated }
                 }
                 allocated.forEach { row(it) }
                 if (!collapsible) unallocated.forEach { row(it) }
@@ -432,13 +465,50 @@ private fun CategoryBudgetCard(
     }
 }
 
-/** Shows or hides a category's unallocated sub-categories. */
+/** Expense-kind heading with its allocated, spent and balance totals. */
 @Composable
-private fun UnallocatedToggle(shown: Boolean, count: Int, onToggle: () -> Unit) {
-    TextButton(onClick = onToggle) {
+private fun KindHeader(label: String, allocatedCents: Long, spentCents: Long) {
+    val balance = allocatedCents - spentCents
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            KindTotal(stringResource(R.string.allocated), allocatedCents, MaterialTheme.colorScheme.onSurface)
+            KindTotal(stringResource(R.string.expenses), spentCents, MaterialTheme.colorScheme.onSurface)
+            KindTotal(stringResource(R.string.balance), balance, if (balance >= 0) Positive else Negative)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.KindTotal(label: String, cents: Long, color: androidx.compose.ui.graphics.Color) {
+    Column(Modifier.weight(1f)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(formatMoney(cents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
+    }
+}
+
+/** Divider line with the show/hide button, between allocated and unallocated categories. */
+@Composable
+private fun UnallocatedSeparator(shown: Boolean, count: Int, onToggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+        UnallocatedToggle(
+            shown = shown,
+            showLabel = stringResource(R.string.show_unallocated_categories, count),
+            hideLabel = stringResource(R.string.hide_unallocated_categories),
+            onToggle = onToggle,
+        )
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/** Shows or hides unallocated entries (categories of a kind, or sub-categories of a category). */
+@Composable
+private fun UnallocatedToggle(shown: Boolean, showLabel: String, hideLabel: String, modifier: Modifier = Modifier, onToggle: () -> Unit) {
+    TextButton(onClick = onToggle, modifier = modifier) {
         Icon(if (shown) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
-        Text(if (shown) stringResource(R.string.hide_unallocated) else stringResource(R.string.show_unallocated, count))
+        Text(if (shown) hideLabel else showLabel)
     }
 }
 

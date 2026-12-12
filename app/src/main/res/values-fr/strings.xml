@@ -135,6 +135,7 @@
     <string name="help">Aide</string>
     <string name="hide_evolution">Masquer l\'évolution</string>
     <string name="hide_unallocated">Masquer les sous-catégories non allouées</string>
+    <string name="hide_unallocated_categories">Masquer les catégories non allouées</string>
     <string name="household_members">Membres du foyer</string>
     <string name="icon_label">Icône (reprise par toutes ses sous-catégories)</string>
     <string name="income">Revenus</string>
@@ -256,6 +257,7 @@
     <string name="shared_sheet_stop_help">\n\nLaissez l\'URL vide pour arrêter la synchronisation.</string>
     <string name="show_evolution">Voir l\'évolution mois par mois</string>
     <string name="show_unallocated">Afficher %1$d sous-catégorie(s) non allouée(s)</string>
+    <string name="show_unallocated_categories">Afficher %1$d catégorie(s) non allouée(s)</string>
     <string name="spent">Dépensé</string>
     <string name="spent_of_budget">%1$s / %2$s</string>
     <string name="spent_period">Dépensé (période)</string>
