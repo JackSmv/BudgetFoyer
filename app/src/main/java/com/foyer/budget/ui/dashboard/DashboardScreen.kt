@@ -84,7 +84,7 @@ fun DashboardScreen(
                     Column {
                         s.transactions.take(5).forEach { item ->
                             Box(Modifier.layout { m, c ->
-                                // La ligne déborde sur la marge intérieure de la carte pour garder son propre retrait.
+                                // The row overflows into the card's inner padding to keep its own indent.
                                 val extra = 18.dp.roundToPx() * 2
                                 val p = m.measure(c.copy(maxWidth = c.maxWidth + extra, minWidth = c.minWidth + extra))
                                 layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }

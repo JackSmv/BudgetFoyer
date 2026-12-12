@@ -45,8 +45,8 @@ class SavingsOverviewTest {
     @Test fun eachFundHasItsOwnBalance() {
         assertEquals(listOf(1L, 3L), overview.lines.map { it.id })
         assertEquals(150_000_00L, overview.balance(1, nov))
-        assertEquals(120_000_00L, overview.balance(1, dec)) // 150 000 alloués − 30 000 dépensés
-        assertEquals(20_000_00L, overview.balance(3, dec))  // l'autre épargne n'est pas touchée
+        assertEquals(120_000_00L, overview.balance(1, dec)) // 150 000 allocated − 30 000 spent
+        assertEquals(20_000_00L, overview.balance(3, dec))  // the other fund is not affected
         assertEquals(30_000_00L, overview.spentIn(1, dec))
         assertEquals(0L, overview.spentIn(3, dec))
         assertEquals(YearMonth.of(2026, 10), overview.monthsOf(1).first())
@@ -60,14 +60,14 @@ class SavingsOverviewTest {
         )
         val ops = listOf(
             op(1, 1_000_000_00, TransactionType.INCOME, null, null),
-            op(2, 30_000_00, TransactionType.EXPENSE, 1, 8), // opération sur l'épargne « Épargne »
+            op(2, 30_000_00, TransactionType.EXPENSE, 1, 8), // transaction on the "Épargne" fund
             op(3, 50_000_00, TransactionType.EXPENSE, 30, 11),
         )
-        // Sans budget : l'opération sur l'épargne est une allocation, déduite du mois.
+        // Without a budget: the transaction on the savings sub-category is an allocation, deducted from the month.
         val unbudgeted = buildMonthSummary(dec, ops, catalog, emptyList())
         assertEquals(80_000_00L, unbudgeted.expenseCents)
         assertEquals(920_000_00L, unbudgeted.balanceCents)
-        // Budgétée à 100 000 : le budget est déduit du mois, l'opération est une dépense de l'épargne.
+        // Budgeted at 100 000: the budget is deducted from the month, the transaction is spending from the savings.
         val budgeted = buildMonthSummary(dec, ops, catalog, listOf(com.foyer.budget.data.Budget(1, "2026-12", 100_000_00)))
         assertEquals(150_000_00L, budgeted.expenseCents)
         assertEquals(850_000_00L, budgeted.balanceCents)

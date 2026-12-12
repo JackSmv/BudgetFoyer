@@ -17,8 +17,8 @@ import com.foyer.budget.sync.SyncResult
 import kotlinx.coroutines.launch
 
 /**
- * Tirer vers le bas quand la page est tout en haut : synchronise avec Google Sheets (envoie les saisies
- * en attente, reçoit celles des autres téléphones). Les écrans se mettent à jour d'eux-mêmes ensuite.
+ * Pull down when the page is at the very top: syncs with Google Sheets (sends pending entries,
+ * receives those from the other phones). Screens then update by themselves.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

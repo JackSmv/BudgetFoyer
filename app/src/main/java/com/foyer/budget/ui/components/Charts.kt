@@ -47,8 +47,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Graphique en anneau : chaque part est une couleur. Avec [onSelect], toucher une part la met en avant
- * (les autres s'estompent) et, avec [link], un trait la relie à sa ligne de légende ([chartLinkTarget]).
+ * Donut chart: each slice is a color. With [onSelect], touching a slice highlights it
+ * (the others fade) and, with [link], a line connects it to its legend row ([chartLinkTarget]).
  */
 @Composable
 fun DonutChart(
@@ -62,7 +62,7 @@ fun DonutChart(
     val total = slices.sumOf { it.second }.toFloat()
     val track = MaterialTheme.colorScheme.surfaceVariant
     val density = LocalDensity.current
-    // Angle de départ et balayage de chaque part (en degrés, 0 = en haut).
+    // Start angle and sweep of each slice (in degrees, 0 = top).
     val arcs = remember(slices) {
         var start = 0f
         slices.map { (_, v) -> val sweep = if (total > 0f) v / total * 360f else 0f; (start to sweep).also { start += sweep } }
@@ -118,7 +118,7 @@ fun DonutChart(
     }
 }
 
-/** Ligne « libellé — % — montant » avec une barre de proportion. */
+/** "Label — % — amount" row with a proportion bar. */
 @Composable
 fun PercentBarRow(
     label: String,
@@ -128,7 +128,7 @@ fun PercentBarRow(
     modifier: Modifier = Modifier,
     caption: String? = null,
     onClick: (() -> Unit)? = null,
-    /** Ligne mise en avant (part sélectionnée dans le graphique). */
+    /** Highlighted row (slice selected in the chart). */
     highlighted: Boolean = false,
 ) {
     val fraction = if (total > 0) (value.toFloat() / total).coerceIn(0f, 1f) else 0f
@@ -169,7 +169,7 @@ fun PercentBarRow(
     }
 }
 
-/** Barre de progression arrondie. */
+/** Rounded progress bar. */
 @Composable
 fun ProgressTrack(fraction: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 8.dp) {
     Box(
@@ -179,7 +179,7 @@ fun ProgressTrack(fraction: Float, color: Color, modifier: Modifier = Modifier, 
     }
 }
 
-/** Barre horizontale découpée en parts (ex. charges fixes / variables). */
+/** Horizontal bar split into parts (e.g. fixed / variable expenses). */
 @Composable
 fun SplitBar(parts: List<Pair<Color, Long>>, modifier: Modifier = Modifier, height: Dp = 14.dp) {
     val total = parts.sumOf { it.second }
@@ -210,8 +210,8 @@ fun LegendItem(color: Color, label: String, dashed: Boolean = false) {
 data class ChartSeries(val color: Color, val values: List<Long>)
 
 /**
- * Histogramme mensuel : une ou plusieurs séries de barres, une courbe facultative
- * (ex. solde) et une ligne de moyenne facultative. Défile horizontalement s'il y a beaucoup de mois.
+ * Monthly bar chart: one or more bar series, an optional line
+ * (e.g. balance) and an optional average line. Scrolls horizontally when there are many months.
  */
 @Composable
 fun BarChart(
@@ -225,9 +225,9 @@ fun BarChart(
     selectedIndex: Int? = null,
     onSelect: (Int) -> Unit = {},
     height: Dp = 200.dp,
-    /** Barre à amener en vue à l'ouverture (à droite de l'écran) ; null = la dernière. */
+    /** Bar to bring into view on opening (right side of the screen); null = the last one. */
     scrollToIndex: Int? = null,
-    /** Relie la barre sélectionnée à son détail (marqué avec [chartLinkTarget] et la même clé : l'index). */
+    /** Links the selected bar to its detail (marked with [chartLinkTarget] and the same key: the index). */
     link: ChartLink? = null,
     linkColor: Color = MaterialTheme.colorScheme.primary,
 ) {
@@ -284,7 +284,7 @@ fun BarChart(
                 val range = (maxV - minV).toFloat().takeIf { it > 0f } ?: 1f
                 fun y(v: Long) = top + (maxV - v) / range * (chartBottom - top)
 
-                // Lignes de repère avec leur valeur
+                // Grid lines with their value
                 for (k in 0..3) {
                     val gy = top + k * (chartBottom - top) / 3f
                     drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), 1f)
@@ -315,7 +315,7 @@ fun BarChart(
                     drawText(layout, topLeft = Offset(gx + (groupW - layout.size.width) / 2f, chartBottom + 4.dp.toPx()))
                 }
 
-                // Valeurs de l'échelle, dessinées par-dessus les barres sur un petit fond
+                // Scale values, drawn over the bars on a small background
                 for (k in 0..2) {
                     val gy = top + k * (chartBottom - top) / 3f
                     val v = maxV - ((maxV - minV) * k / 3)

@@ -27,7 +27,7 @@ import com.foyer.budget.ui.components.label
 import com.foyer.budget.ui.theme.MustardDeep
 import com.foyer.budget.ui.theme.Negative
 
-/** Message d'alerte affiché à la validation d'une dépense proche ou au-delà du plafond. */
+/** Alert message shown when saving an expense close to or over the limit. */
 @Composable
 fun BudgetAlertDialog(
     alert: BudgetAlert,

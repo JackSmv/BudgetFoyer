@@ -39,7 +39,7 @@ import com.foyer.budget.ui.theme.Mustard
 import com.foyer.budget.ui.theme.Negative
 import com.foyer.budget.ui.theme.Positive
 
-/** Grande carte dégradée bleu avec le solde, les revenus, les dépenses et le « déjà consommé ». */
+/** Large blue gradient card with the balance, income, expenses and "already consumed". */
 @Composable
 fun HeroSummaryCard(s: MonthSummary, modifier: Modifier = Modifier, savings: SavingsOverview? = null) {
     Box(
@@ -110,7 +110,7 @@ private fun HeroStat(label: String, cents: Long, icon: ImageVector, modifier: Mo
     }
 }
 
-/** Avancement des budgets et reste à affecter. */
+/** Budget progress and amount left to allocate. */
 @Composable
 fun BudgetOverviewCard(s: MonthSummary, onOpen: (() -> Unit)? = null) {
     SectionCard(

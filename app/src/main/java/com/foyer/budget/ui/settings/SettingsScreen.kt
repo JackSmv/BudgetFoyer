@@ -1,5 +1,6 @@
 package com.foyer.budget.ui.settings
 
+import com.foyer.budget.ui.components.InfoHint
 import com.foyer.budget.ui.components.SavingsTag
 import com.foyer.budget.data.TransactionType
 import androidx.compose.material3.Checkbox
@@ -134,21 +135,18 @@ fun SettingsScreen(
                 }
             }
             item {
-                SectionCard(title = "Arrivée du salaire") {
+                SectionCard(
+                    title = "Arrivée du salaire",
+                    info = "Un revenu saisi à partir de ce jour est proposé pour le mois suivant (salaire anticipé). " +
+                        "Les dépenses payées avec ce salaire avant le 1er du mois se marquent « Déjà consommé » : " +
+                        "elles sont déduites du salaire du mois suivant.",
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("À partir du", Modifier.weight(1f))
                         FilledTonalIconButton(onClick = { viewModel.setPayday(payday - 1) }) { Icon(Icons.Outlined.Remove, "Moins") }
                         Text("$payday", Modifier.width(44.dp), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         FilledTonalIconButton(onClick = { viewModel.setPayday(payday + 1) }) { Icon(Icons.Outlined.Add, "Plus") }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Un revenu saisi à partir de ce jour est proposé pour le mois suivant (salaire anticipé). " +
-                            "Les dépenses payées avec ce salaire avant le 1er du mois se marquent « Déjà consommé » : " +
-                            "elles sont déduites du salaire du mois suivant.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
             item {
@@ -179,7 +177,7 @@ fun SettingsScreen(
                             IconButton(onClick = {
                                 editCategory = Category(
                                     name = "", kind = kind,
-                                    // Première couleur libre de la palette.
+                                    // First free color of the palette.
                                     colorArgb = CategoryPalette.firstOrNull { p -> catalog.categories.none { it.colorArgb == p } }
                                         ?: CategoryPalette[catalog.categories.size % CategoryPalette.size],
                                 )
@@ -254,6 +252,9 @@ private fun CategoryBlock(
                 Text(category.name, fontWeight = FontWeight.Medium)
                 Text("${subs.size} sous-catégorie(s)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (expanded && subs.size > 1) {
+                InfoHint("Les sous-catégories reprennent l'icône de la catégorie, dans une variante de sa couleur.")
+            }
             IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Modifier ${category.name}") }
             Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
         }
@@ -273,13 +274,6 @@ private fun CategoryBlock(
                         }
                     }
                 }
-                if (subs.size > 1) {
-                    Text(
-                        "Les sous-catégories reprennent l'icône de la catégorie, dans une variante de sa couleur.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 TextButton(onClick = onAddSub) {
                     Icon(Icons.Outlined.Add, null)
                     Spacer(Modifier.width(4.dp))
@@ -294,7 +288,7 @@ private fun CategoryBlock(
 @Composable
 private fun CategoryDialog(
     initial: Category,
-    /** Couleurs déjà prises par d'autres catégories (couleur → noms). */
+    /** Colors already used by other categories (color → names). */
     usedColors: Map<Long, List<String>>,
     onDismiss: () -> Unit,
     onSave: (Category) -> Unit,
@@ -311,7 +305,7 @@ private fun CategoryDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Nom") }, singleLine = true)
-                // Une catégorie de dépense peut passer de fixe à variable, mais pas devenir un revenu.
+                // An expense category can switch between fixed and variable, but cannot become income.
                 if (initial.kind != CategoryKind.INCOME) {
                     SingleChoiceSegmentedButtonRow {
                         CategoryKind.expenseKinds.forEachIndexed { i, k ->
@@ -339,7 +333,10 @@ private fun CategoryDialog(
                         }
                     }
                 }
-                Text("Couleur (synchronisée sur tous les téléphones)", style = MaterialTheme.typography.labelLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Couleur (synchronisée sur tous les téléphones)", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge)
+                    InfoHint("Un point blanc signale une couleur déjà prise par une autre catégorie.")
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     (CategoryPalette + listOf(initial.colorArgb).filter { it !in CategoryPalette }).forEach { c ->
                         Box(
@@ -351,7 +348,7 @@ private fun CategoryDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             ColorDot(c.toColor(), 30.dp)
-                            // Couleur déjà utilisée par une autre catégorie : petit point blanc.
+                            // Color already used by another category: small white dot.
                             if (c in usedColors) Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.9f)))
                         }
                     }
@@ -362,11 +359,7 @@ private fun CategoryDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                } ?: Text(
-                    "Un point blanc signale une couleur déjà prise par une autre catégorie.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                }
                 if (onDelete != null) {
                     Text(
                         "Supprimer la catégorie supprime aussi ses sous-catégories et leurs budgets. " +
@@ -421,13 +414,12 @@ private fun SubCategoryDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = isSavings, onCheckedChange = { isSavings = it })
-                        Column(Modifier.weight(1f)) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Text("C'est une épargne", fontWeight = FontWeight.Medium)
-                            Text(
+                            InfoHint(
                                 "Considérée comme déjà dépensée (elle compte dans les dépenses), et suivie à part : " +
                                     "accueil, vue globale (cumuls) et Analyses › Épargnes.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                title = "Épargne",
                             )
                         }
                     }

@@ -14,7 +14,7 @@ import com.foyer.budget.ui.settings.SettingsViewModel
 import com.foyer.budget.ui.transactions.EditTransactionViewModel
 import com.foyer.budget.ui.transactions.TransactionsViewModel
 
-/** Fabrique de ViewModels (injection de dépendances manuelle). */
+/** ViewModel factory (manual dependency injection). */
 object AppViewModelProvider {
     val Factory = viewModelFactory {
         initializer { DashboardViewModel(repository()) }

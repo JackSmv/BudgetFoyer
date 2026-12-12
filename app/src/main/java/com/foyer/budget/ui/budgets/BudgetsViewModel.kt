@@ -21,7 +21,7 @@ import java.time.YearMonth
 
 data class BudgetsUiState(
     val summary: MonthSummary = MonthSummary(YearMonth.now()),
-    /** Plafonds du mois précédent, par intitulé. */
+    /** Previous month's limits, per sub-category. */
     val previous: Map<Long, Long> = emptyMap(),
 ) {
     val month get() = summary.month
@@ -40,13 +40,19 @@ class BudgetsViewModel(private val repo: BudgetRepository) : ViewModel() {
 
     fun selectMonth(month: YearMonth) = repo.selectMonth(month)
 
-    fun setLimit(subCategoryId: Long, limitCents: Long?, description: String) = viewModelScope.launch {
-        repo.setBudget(subCategoryId, month, limitCents, description)
+    fun setLimit(
+        subCategoryId: Long,
+        limitCents: Long?,
+        description: String,
+        unitPriceCents: Long? = null,
+        quantity: Double? = null,
+    ) = viewModelScope.launch {
+        repo.setBudget(subCategoryId, month, limitCents, description, unitPriceCents, quantity)
     }
 
     /**
-     * Envoie directement dans les opérations une dépense comptabilisée du montant [amountCents]
-     * sur l'intitulé (le reste de son allocation), datée comme une nouvelle saisie du mois affiché.
+     * Sends a posted expense of [amountCents] directly to the transactions
+     * on the sub-category (its remaining allocation), dated like a new entry in the displayed month.
      */
     fun sendToOperations(sub: SubCategory, amountCents: Long, note: String) = viewModelScope.launch {
         if (amountCents <= 0) return@launch

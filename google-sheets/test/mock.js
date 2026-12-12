@@ -1,4 +1,4 @@
-// Imitation minimale de Google Apps Script pour exécuter Code.gs en local.
+// Minimal imitation of Google Apps Script to run Code.gs locally.
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
@@ -34,7 +34,7 @@ class Sheet {
           for (let c = 0; c < nc; c++) {
             let v = values[r][c];
             const fmt = sheet.formats[col + c];
-            // Comme Sheets : une chaîne qui ressemble à une date devient une date, sauf en format texte.
+            // Like Sheets: a string that looks like a date becomes a date, unless formatted as text.
             if (fmt !== '@' && typeof v === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(v)) v = new Date(v);
             sheet.cells[idx][col - 1 + c] = v;
           }

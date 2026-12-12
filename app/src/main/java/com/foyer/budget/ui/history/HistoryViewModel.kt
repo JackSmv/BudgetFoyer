@@ -26,7 +26,7 @@ data class MonthRow(
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModel(private val repo: BudgetRepository) : ViewModel() {
 
-    /** Mois affiché en mode « Par mois » (partagé avec les autres écrans). */
+    /** Month shown in "By month" mode (shared with the other screens). */
     val month: StateFlow<YearMonth> = repo.selectedMonth
     fun selectMonth(m: YearMonth) = repo.selectMonth(m)
 
@@ -37,7 +37,7 @@ class HistoryViewModel(private val repo: BudgetRepository) : ViewModel() {
     val savings: StateFlow<SavingsOverview> = repo.savings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SavingsOverview())
 
-    /** Tous les mois, du premier mois avec des données jusqu'au plus récent (sans trou). */
+    /** All months, from the first month with data to the most recent one (no gaps). */
     val months: StateFlow<List<MonthRow>> = repo.monthlyTotals().map { totals ->
         val byMonth = totals.associateBy { it.month.toYearMonth() }
         if (byMonth.isEmpty()) return@map emptyList()

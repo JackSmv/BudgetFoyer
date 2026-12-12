@@ -31,7 +31,7 @@ class SettingsViewModel(private val repo: BudgetRepository) : ViewModel() {
 
     fun setDeviceName(name: String) = repo.settings.setDeviceName(name)
 
-    /** Enregistre la configuration puis lance une première synchronisation. */
+    /** Saves the configuration then starts a first sync. */
     fun saveSyncConfig(config: SyncConfig, onResult: (SyncResult) -> Unit) {
         repo.settings.setSyncConfig(config)
         if (config.scriptUrl.isBlank()) return

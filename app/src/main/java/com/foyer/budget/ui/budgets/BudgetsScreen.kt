@@ -31,6 +31,8 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import com.foyer.budget.ui.components.InfoHint
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -91,13 +93,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.foyer.budget.ui.components.label
 
-/** Tri alphabétique français (accents et majuscules ignorés). */
+/** French alphabetical order (accents and case ignored). */
 private val frenchCollator: Collator = Collator.getInstance(Locale.FRANCE).apply { strength = Collator.PRIMARY }
 private val frenchOrder: Comparator<String> = Comparator { a, b -> frenchCollator.compare(a, b) }
 
 @Composable
 fun BudgetsScreen(
-    /** Ouvre une nouvelle opération préremplie : intitulé et montant proposé (reste de l'allocation). */
+    /** Opens a new prefilled transaction: sub-category and suggested amount (remaining allocation). */
     onNewOperation: (subId: Long, amountCents: Long?) -> Unit,
     viewModel: BudgetsViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
@@ -116,7 +118,14 @@ fun BudgetsScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader("Budgets", "Plafonds mensuels par intitulé")
+            ScreenHeader(
+                "Budgets",
+                "Plafonds mensuels par intitulé",
+                info = "Allocation : fixer le plafond d'un intitulé (montant direct, ou prix unitaire × quantité). " +
+                    "Modifier : saisir une opération préremplie avec le reste de l'allocation. " +
+                    "Tout envoyer : comptabiliser directement le reste de l'allocation. " +
+                    "« Reprendre » copie le plafond du mois précédent.",
+            )
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item { MonthSelector(state.month, viewModel::selectMonth) }
                 item { BudgetOverviewCard(s) }
@@ -202,6 +211,13 @@ fun BudgetsScreen(
         val subId = sub.sub?.id ?: return@let
         var text by remember(sub) { mutableStateOf(sub.budgetCents?.let(::centsToInput) ?: "") }
         var description by remember(sub) { mutableStateOf(sub.budget?.description ?: "") }
+        // Budget as a quantity: unit price × quantity = limit.
+        var byQuantity by remember(sub) { mutableStateOf(sub.budget?.isQuantity == true) }
+        var unitPrice by remember(sub) { mutableStateOf(sub.budget?.unitPriceCents?.let(::centsToInput) ?: "") }
+        var quantity by remember(sub) { mutableStateOf(sub.budget?.quantity?.let(::formatQuantity) ?: "") }
+        val unitPriceCents = parseMoneyToCents(unitPrice)
+        val quantityValue = parseQuantity(quantity)
+        val quantityTotal = if (unitPriceCents != null && quantityValue != null) Math.round(unitPriceCents * quantityValue) else null
         val versions = remember(sub) { parseConflictVersions(sub.budget?.conflictDetails) }
         var resolved by remember(sub) { mutableStateOf(false) }
         val prev = state.previous[subId]
@@ -219,6 +235,7 @@ fun BudgetsScreen(
                             amountLabel = "Plafond",
                             onKeep = { v ->
                                 v.amountCents?.let { text = centsToInput(it) }
+                                byQuantity = false
                                 description = v.description
                                 resolved = true
                             },
@@ -229,13 +246,53 @@ fun BudgetsScreen(
                     }
                     Text("Dépensé ce mois : ${formatMoney(sub.spentCents)}", style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } },
-                        label = { Text("Plafond mensuel (vide = aucun)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { byQuantity = !byQuantity },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = byQuantity, onCheckedChange = { byQuantity = it })
+                        Text("C'est une quantité", fontWeight = FontWeight.Medium)
+                        InfoHint(
+                            "Saisissez le prix unitaire et la quantité : le plafond de l'intitulé est calculé " +
+                                "automatiquement (prix unitaire × quantité).",
+                            title = "Budget en quantité",
+                        )
+                    }
+                    if (byQuantity) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = unitPrice,
+                                onValueChange = { v -> unitPrice = v.filter { it.isDigit() || it == ',' || it == '.' } },
+                                label = { Text("Prix unitaire") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1.4f),
+                            )
+                            OutlinedTextField(
+                                value = quantity,
+                                onValueChange = { v -> quantity = v.filter { it.isDigit() || it == ',' || it == '.' } },
+                                label = { Text("Quantité") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (quantityTotal != null) "Plafond : ${formatMoney(unitPriceCents!!)} × $quantity = ${formatMoney(quantityTotal)}"
+                            else "Plafond : saisissez le prix unitaire et la quantité",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { v -> text = v.filter { it.isDigit() || it == ',' || it == '.' } },
+                            label = { Text("Plafond mensuel (vide = aucun)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = description,
@@ -244,7 +301,7 @@ fun BudgetsScreen(
                         minLines = 2,
                         maxLines = 5,
                     )
-                    if (prev != null) {
+                    if (prev != null && !byQuantity) {
                         Spacer(Modifier.height(8.dp))
                         AssistChip(
                             onClick = { text = centsToInput(prev) },
@@ -255,10 +312,15 @@ fun BudgetsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.setLimit(subId, parseMoneyToCents(text), description)
-                    editing = null
-                }) { Text("Enregistrer") }
+                TextButton(
+                    // As a quantity, both values are required (to remove the limit, untick and clear the field).
+                    enabled = !byQuantity || (quantityTotal != null && quantityTotal > 0),
+                    onClick = {
+                        if (byQuantity) viewModel.setLimit(subId, quantityTotal, description, unitPriceCents, quantityValue)
+                        else viewModel.setLimit(subId, parseMoneyToCents(text), description)
+                        editing = null
+                    },
+                ) { Text("Enregistrer") }
             },
             dismissButton = { TextButton(onClick = { editing = null }) { Text("Annuler") } },
         )
@@ -281,7 +343,7 @@ private fun CategoryBudgetCard(
     val hasPrevious = line.subs.any { it.sub != null && previous.containsKey(it.sub.id) }
     val over = line.subs.any { it.isOverBudget } || (line.budgetCents != null && line.budgetedSpentCents > line.budgetCents)
     SectionCard(border = if (over) BorderStroke(2.dp, Negative) else null) {
-        // En-tête teinté de la couleur de la catégorie, avec un liseré, pour bien distinguer les catégories.
+        // Header tinted with the category color, with a side stripe, to tell categories apart.
         Row(
             Modifier
                 .fillMaxWidth()
@@ -331,8 +393,8 @@ private fun CategoryBudgetCard(
                 if (line.subs.isEmpty()) {
                     Text("Ajoutez des sous-catégories dans les réglages pour définir un budget.", style = MaterialTheme.typography.bodySmall)
                 }
-                // Allouées d'abord, puis non allouées, chacune par ordre alphabétique (« Non précisé » en dernier).
-                // Au-delà de 3 intitulés, les non allouées sont repliées.
+                // Allocated first, then unallocated, each in alphabetical order ("Non précisé" last).
+                // Beyond 3 sub-categories, the unallocated ones are collapsed.
                 val sorted = remember(line.subs) {
                     line.subs.sortedWith(
                         compareBy<SubLine> { it.budgetCents == null }.thenBy { it.sub == null }.thenBy(frenchOrder) { it.name },
@@ -359,7 +421,7 @@ private fun CategoryBudgetCard(
                 allocated.forEach { row(it) }
                 if (!collapsible) unallocated.forEach { row(it) }
                 else {
-                    // Bouton juste après les allouées, et répété en fin de liste quand elle est dépliée.
+                    // Button right after the allocated ones, repeated at the end of the list when it is expanded.
                     toggle()
                     if (showUnallocated) {
                         unallocated.forEach { row(it) }
@@ -371,7 +433,7 @@ private fun CategoryBudgetCard(
     }
 }
 
-/** Affiche ou masque les sous-catégories non allouées d'une catégorie. */
+/** Shows or hides a category's unallocated sub-categories. */
 @Composable
 private fun UnallocatedToggle(shown: Boolean, count: Int, onToggle: () -> Unit) {
     TextButton(onClick = onToggle) {
@@ -393,10 +455,10 @@ private fun SubBudgetRow(
     onSend: () -> Unit,
 ) {
     val editable = sub.sub != null
-    // Épargne budgétée : le budget est alloué en entier, ses dépenses sont suivies sur le solde de l'épargne.
+    // Budgeted savings: the budget is fully allocated, its spending is tracked against the savings balance.
     val isFund = sub.sub?.isSavings == true
     val over = sub.isOverBudget
-    // Envoi direct ou ajusté : seulement s'il reste une allocation (et pas pour une épargne, déjà allouée).
+    // Direct or adjusted send: only if some allocation remains (and not for savings, already allocated).
     val canSend = editable && !isFund && (sub.remainingCents ?: 0) > 0
     Column(
         Modifier
@@ -415,6 +477,13 @@ private fun SubBudgetRow(
                         color = if (over) Negative else MaterialTheme.colorScheme.onSurface,
                     )
                     ConflictTag(sub.budget?.conflictCount ?: 0)
+                }
+                sub.budget?.takeIf { it.isQuantity }?.let { b ->
+                    Text(
+                        "${formatQuantity(b.quantity!!)} × ${formatMoney(b.unitPriceCents!!)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 sub.budget?.description?.takeIf { it.isNotBlank() }?.let {
                     Text(
@@ -455,7 +524,7 @@ private fun SubBudgetRow(
     }
 }
 
-/** Petit bouton d'action d'un intitulé (allocation, saisie ajustée, envoi direct). */
+/** Small action button of a sub-category (allocation, adjusted entry, direct send). */
 @Composable
 private fun RowScope.SubAction(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true) {
     OutlinedButton(
@@ -482,3 +551,10 @@ private fun BudgetProgress(spent: Long, budget: Long, color: androidx.compose.ui
         modifier = Modifier.padding(top = 3.dp),
     )
 }
+
+/** Entered quantity (comma or dot as decimal separator), strictly positive. */
+private fun parseQuantity(text: String): Double? = text.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it > 0 }
+
+/** 3.0 → "3", 2.5 → "2,5". */
+private fun formatQuantity(q: Double): String =
+    if (q == Math.floor(q)) q.toLong().toString() else q.toString().replace('.', ',')

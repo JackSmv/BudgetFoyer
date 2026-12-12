@@ -1,5 +1,6 @@
 package com.foyer.budget.ui.settings
 
+import com.foyer.budget.ui.components.InfoHint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,7 +54,7 @@ import java.util.Locale
 
 private val syncTimeFormat = DateTimeFormatter.ofPattern("d MMM à HH:mm", Locale.FRANCE)
 
-/** Réglages de la synchronisation partagée (Google Sheets) et identité de l'appareil. */
+/** Shared sync settings (Google Sheets) and device identity. */
 @Composable
 fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
     val config by viewModel.syncConfig.collectAsStateWithLifecycle()
@@ -73,7 +74,11 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
         )
     }
 
-    SectionCard(title = "Synchronisation Google Sheets") {
+    SectionCard(
+        title = "Synchronisation Google Sheets",
+        info = "Les saisies fonctionnent hors ligne : elles sont envoyées automatiquement dès qu'internet revient. " +
+            "Chaque modification est enregistrée dans la feuille avec le nom de l'appareil qui l'a faite (onglet « journal »).",
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val (icon, color, text) = when {
                 !config.isConfigured -> Triple(Icons.Outlined.CloudOff, MaterialTheme.colorScheme.onSurfaceVariant, "Non configurée : les données restent sur ce téléphone.")
@@ -134,12 +139,6 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
                     }
                 }
             }
-            Text(
-                "Les saisies fonctionnent hors ligne : elles sont envoyées automatiquement dès qu'internet revient. " +
-                    "Chaque modification est enregistrée dans la feuille avec le nom de l'appareil qui l'a faite (onglet « journal »).",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 
@@ -157,15 +156,14 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
         var name by remember { mutableStateOf(deviceName) }
         AlertDialog(
             onDismissRequest = { editDevice = false },
-            title = { Text("Nom de cet appareil") },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Nom de cet appareil")
+                    InfoHint("Ce nom apparaît dans la feuille à côté de chaque modification faite depuis ce téléphone.")
+                }
+            },
             text = {
                 Column {
-                    Text(
-                        "Ce nom apparaît dans la feuille à côté de chaque modification faite depuis ce téléphone.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(10.dp))
                     OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Nom") }, modifier = Modifier.fillMaxWidth())
                 }
             },
@@ -182,15 +180,18 @@ private fun SyncConfigDialog(initial: SyncConfig, onDismiss: () -> Unit, onSave:
     val urlOk = url.isBlank() || url.trim().startsWith("https://") || url.trim().startsWith("http://127.0.0.1")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Feuille partagée") },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Feuille partagée")
+                InfoHint(
+                    "Collez l'URL de l'application Web Apps Script (se termine par /exec) et la clé secrète " +
+                        "définie dans le script. Utilisez les mêmes sur tous les téléphones du foyer." +
+                        if (initial.isConfigured) "\n\nLaissez l'URL vide pour arrêter la synchronisation." else "",
+                )
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Collez l'URL de l'application Web Apps Script (se termine par /exec) et la clé secrète " +
-                        "définie dans le script. Utilisez les mêmes sur tous les téléphones du foyer.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 OutlinedTextField(
                     url, { url = it },
                     label = { Text("URL du script") },
@@ -211,13 +212,6 @@ private fun SyncConfigDialog(initial: SyncConfig, onDismiss: () -> Unit, onSave:
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (initial.isConfigured) {
-                    Text(
-                        "Laissez l'URL vide pour arrêter la synchronisation.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.Unspecified,
-                    )
-                }
             }
         },
         confirmButton = {

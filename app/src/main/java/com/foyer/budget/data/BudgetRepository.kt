@@ -17,12 +17,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import java.time.YearMonth
 
-/** Alerte affichée quand une dépense rapproche (ou fait dépasser) le plafond d'un intitulé. */
+/** Alert shown when an expense brings a sub-category close to (or over) its limit. */
 data class BudgetAlert(
     val subName: String,
     val month: YearMonth,
     val limitCents: Long,
-    /** Total du mois pour cet intitulé, dépense en cours comprise. */
+    /** Month total for this sub-category, including the expense being entered. */
     val spentCents: Long,
 ) {
     enum class Level { NEAR, REACHED, OVER }
@@ -36,15 +36,15 @@ data class BudgetAlert(
     val percent: Int get() = (spentCents * 100.0 / limitCents).toInt()
 
     companion object {
-        /** Seuil d'alerte « presque atteint ». */
+        /** "Almost reached" alert threshold. */
         const val NEAR_THRESHOLD = 0.8
     }
 }
 
 /**
- * Point d'accès unique aux données, partagé par tous les écrans.
- * Chaque modification locale est horodatée, signée par l'appareil et mise en file d'attente
- * pour la synchronisation Google Sheets ([onLocalChange] déclenche l'envoi dès qu'internet est là).
+ * Single access point to the data, shared by all screens.
+ * Every local change is timestamped, signed by the device and queued
+ * for Google Sheets sync ([onLocalChange] triggers the upload as soon as internet is available).
  */
 class BudgetRepository(
     private val db: AppDatabase,
@@ -54,7 +54,7 @@ class BudgetRepository(
     val sync = SyncEngine(db, settings)
 
     private val _selectedMonth = MutableStateFlow(YearMonth.now())
-    /** Mois budgétaire affiché, partagé entre les écrans. */
+    /** Budget month being displayed, shared between screens. */
     val selectedMonth: StateFlow<YearMonth> = _selectedMonth.asStateFlow()
 
     fun selectMonth(month: YearMonth) {
@@ -67,7 +67,7 @@ class BudgetRepository(
     private val budgetDao = db.budgetDao()
     private val outbox = db.outboxDao()
 
-    // ---- Traçabilité et file d'attente ----
+    // ---- Traceability and queue ----
     private fun now() = System.currentTimeMillis()
     private val device get() = settings.deviceName.value
 
@@ -76,14 +76,14 @@ class BudgetRepository(
 
     private suspend fun queueAll(entity: String, uids: List<String>) = uids.forEach { queue(entity, it) }
 
-    /** Exécute une modification locale dans une transaction, puis demande une synchronisation. */
+    /** Runs a local change in a transaction, then requests a sync. */
     private suspend fun <T> change(block: suspend () -> T): T {
         val result = db.withTransaction { block() }
         onLocalChange()
         return result
     }
 
-    // ---- Catégories ----
+    // ---- Categories ----
     val catalog: Flow<Catalog> =
         combine(categoryDao.observeCategories(), categoryDao.observeSubCategories(), ::Catalog)
 
@@ -95,7 +95,7 @@ class BudgetRepository(
     }
 
     suspend fun deleteCategory(category: Category) = change {
-        // Les opérations perdent leur catégorie ; les intitulés et leurs budgets disparaissent.
+        // Transactions lose their category; sub-categories and their budgets are removed.
         val txUids = transactionDao.uidsForCategory(category.id)
         categoryDao.subCategoriesOf(category.id).forEach { sub -> queueSubDeletion(sub) }
         categoryDao.delete(category)
@@ -129,7 +129,7 @@ class BudgetRepository(
         queue(SUBS, sub.uid, DELETE)
     }
 
-    // ---- Membres ----
+    // ---- Members ----
     fun members(): Flow<List<Member>> = memberDao.observeAll()
 
     suspend fun saveMember(member: Member) = change {
@@ -145,14 +145,14 @@ class BudgetRepository(
         queueAll(TRANSACTIONS, txUids)
     }
 
-    // ---- Opérations ----
+    // ---- Transactions ----
     fun transactions(month: YearMonth) = transactionDao.observeForMonth(month.key())
     fun drafts() = transactionDao.observeDrafts()
     fun allPostedTransactions() = transactionDao.observeAllPosted()
     fun monthlyTotals() = transactionDao.observeMonthlyTotals()
     fun aggregates(type: TransactionType) = transactionDao.observeAggregates(type)
 
-    /** Épargnes (intitulés cochés « épargne ») : allocations (budgets ou opérations) et dépenses de chacune, par mois. */
+    /** Savings (sub-categories flagged "savings"): allocations (budgets or transactions) and spending of each, per month. */
     val savings: Flow<SavingsOverview> = kotlinx.coroutines.flow.combine(
         catalog, transactionDao.observeSavingsAllocations(), transactionDao.observeSavingsSpending(),
     ) { cat, alloc, spent -> SavingsOverview.build(cat, alloc, spent) }
@@ -166,7 +166,7 @@ class BudgetRepository(
         queue(TRANSACTIONS, t.uid)
     }
 
-    /** Comptabilise un brouillon : il entre dans les totaux et les budgets. */
+    /** Posts a draft: it now counts in totals and budgets. */
     suspend fun postDraft(id: Long) = change {
         transactionDao.getById(id)?.takeIf { it.draft }?.let { t ->
             val posted = t.copy(draft = false, updatedAt = now(), updatedBy = device)
@@ -183,8 +183,8 @@ class BudgetRepository(
     }
 
     /**
-     * Vérifie si une dépense de [amountCents] sur l'intitulé [subCategoryId] approche ou dépasse
-     * son plafond du mois. [excludeTransactionId] : l'opération en cours de modification.
+     * Checks whether an expense of [amountCents] on sub-category [subCategoryId] approaches or exceeds
+     * its monthly limit. [excludeTransactionId]: the transaction being edited.
      */
     suspend fun budgetAlertFor(
         subCategoryId: Long,
@@ -194,7 +194,7 @@ class BudgetRepository(
     ): BudgetAlert? {
         val budget = budgetDao.get(subCategoryId, month.key()) ?: return null
         if (budget.limitCents <= 0) return null
-        // Épargne : le budget est une allocation ; ses dépenses sont suivies sur le solde de l'épargne.
+        // Savings: the budget is an allocation; its spending is tracked against the savings balance.
         if (categoryDao.subById(subCategoryId)?.isSavings == true) return null
         val spent = transactionDao.spentForSub(subCategoryId, month.key(), excludeTransactionId) + amountCents
         if (spent < budget.limitCents * BudgetAlert.NEAR_THRESHOLD) return null
@@ -202,7 +202,7 @@ class BudgetRepository(
         return BudgetAlert(name, month, budget.limitCents, spent)
     }
 
-    // ---- Bilan du mois ----
+    // ---- Month summary ----
     fun monthSummary(month: YearMonth): Flow<MonthSummary> =
         combine(transactions(month), catalog, budgets(month)) { txs, cat, budgets ->
             buildMonthSummary(month, txs, cat, budgets)
@@ -212,10 +212,18 @@ class BudgetRepository(
     fun budgets(month: YearMonth) = budgetDao.observeForMonth(month.key())
 
     /**
-     * Fixe (ou supprime si [limitCents] est vide) le plafond d'un intitulé pour un mois, avec sa description.
-     * Enregistrer depuis l'écran vaut rectification : un éventuel conflit est marqué comme résolu.
+     * Sets (or removes when [limitCents] is empty) a sub-category's limit for a month, with its description.
+     * Saving from the screen counts as a correction: any conflict is marked as resolved.
      */
-    suspend fun setBudget(subCategoryId: Long, month: YearMonth, limitCents: Long?, description: String = "") = change {
+    /** [unitPriceCents] and [quantity]: budget entered as a quantity (the limit is then their product). */
+    suspend fun setBudget(
+        subCategoryId: Long,
+        month: YearMonth,
+        limitCents: Long?,
+        description: String = "",
+        unitPriceCents: Long? = null,
+        quantity: Double? = null,
+    ) = change {
         val sub = categoryDao.subById(subCategoryId) ?: return@change
         val uid = SyncTables.budgetUid(sub.uid, month.key())
         val existing = budgetDao.get(subCategoryId, month.key())
@@ -230,6 +238,8 @@ class BudgetRepository(
                     syncRev = existing?.syncRev ?: 0,
                     conflictCount = 0,
                     conflictDetails = null,
+                    unitPriceCents = unitPriceCents?.takeIf { quantity != null },
+                    quantity = quantity?.takeIf { unitPriceCents != null },
                 )
             )
             queue(BUDGETS, uid)
@@ -237,8 +247,8 @@ class BudgetRepository(
     }
 
     /**
-     * Reprend les plafonds du mois précédent. [filter] limite la reprise à certains intitulés
-     * (une catégorie, un seul intitulé…). Renvoie le nombre de plafonds repris.
+     * Copies the previous month's limits. [filter] restricts the copy to some sub-categories
+     * (one category, a single sub-category…). Returns the number of limits copied.
      */
     suspend fun copyBudgetsFromPreviousMonth(month: YearMonth, filter: (Long) -> Boolean = { true }): Int = change {
         val previous = budgetDao.getForMonth(month.minusMonths(1).key()).filter { filter(it.subCategoryId) }

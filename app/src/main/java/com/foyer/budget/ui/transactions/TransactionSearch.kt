@@ -3,7 +3,7 @@ package com.foyer.budget.ui.transactions
 import com.foyer.budget.data.TransactionDetails
 import java.text.Normalizer
 
-/** Minuscules, sans accents ni espaces superflus : « Épicerie » se trouve en tapant « epicerie ». */
+/** Lowercase, without accents or extra spaces: "Épicerie" is found by typing "epicerie". */
 fun normalizeSearch(text: String): String =
     Normalizer.normalize(text, Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "")
@@ -11,8 +11,8 @@ fun normalizeSearch(text: String): String =
         .trim()
 
 /**
- * Une opération correspond à la recherche si chaque mot tapé se retrouve dans son intitulé, sa catégorie,
- * sa description, le membre, l'appareil auteur ou son montant (« 30000 » ou « 30 000 »).
+ * A transaction matches the search if every typed word is found in its sub-category, category,
+ * description, member, author device or amount ("30000" or "30 000").
  */
 fun TransactionDetails.matches(query: String): Boolean {
     val words = normalizeSearch(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -22,7 +22,7 @@ fun TransactionDetails.matches(query: String): Boolean {
     val haystack = normalizeSearch(
         listOfNotNull(subCategoryName, categoryName, memberName, t.note, t.updatedBy, t.date.toString()).joinToString(" ")
     )
-    // Des chiffres séparés par des espaces (« 30 000 ») forment un seul montant.
+    // Digits separated by spaces ("30 000") form a single amount.
     val digitsOnly = query.replace(Regex("[\\s\\u00A0\\u202F.]"), "")
     if (digitsOnly.isNotEmpty() && digitsOnly.all { it.isDigit() }) {
         if (units.contains(digitsOnly)) return true

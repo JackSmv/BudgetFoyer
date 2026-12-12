@@ -1,4 +1,4 @@
-// Tests du script de synchronisation : node test.js
+// Sync script tests: node test.js
 const assert = require('assert');
 const vm = require('vm');
 const { createContext } = require('./mock');
@@ -14,12 +14,12 @@ const opData = { date: '2026-11-28', mois_budgetaire: '2026-12', type: 'EXPENSE'
 let n = 0;
 function test(name, fn) { fn(); n++; console.log('ok -', name); }
 
-test('clé invalide refusée', () => {
+test('invalid key rejected', () => {
   const app = fresh();
   assert.strictEqual(app.post({ ...A, key: 'mauvaise', changes: [] }).ok, false);
 });
 
-test('création puis lecture par un autre appareil, textes non convertis en dates', () => {
+test('created then read by another device, text not converted to dates', () => {
   const app = fresh();
   const r1 = app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
   assert.ok(r1.ok); assert.strictEqual(r1.applied, 1); assert.strictEqual(r1.rev, 1);
@@ -33,13 +33,13 @@ test('création puis lecture par un autre appareil, textes non convertis en date
   assert.strictEqual(row.supprime, false);
 });
 
-test('pas d\'écho : un appareil ne reçoit pas ses propres modifications', () => {
+test('no echo: a device does not receive its own changes', () => {
   const app = fresh();
   const r = app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
   assert.strictEqual(r.rows.operations.length, 0);
 });
 
-test('curseur : seules les nouveautés sont renvoyées', () => {
+test('cursor: only new changes are returned', () => {
   const app = fresh();
   const r1 = app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
   const r2 = app.post({ ...B, since: r1.rev, changes: [] });
@@ -49,7 +49,7 @@ test('curseur : seules les nouveautés sont renvoyées', () => {
   assert.deepStrictEqual(r3.rows.operations.map((r) => r.uid), ['t2']);
 });
 
-test('catégories (sans fusion) : la modification la plus récente gagne', () => {
+test('categories (no merge): the most recent change wins', () => {
   const app = fresh();
   const cat = (uid, at, nom) => ({ table: 'categories', uid, op: 'upsert', updatedAt: at, data: { nom, type: 'FIXED', couleur: 1, ordre: 0 } });
   app.post({ ...A, since: 0, changes: [cat('c1', 5000, 'Logement')] });
@@ -60,12 +60,12 @@ test('catégories (sans fusion) : la modification la plus récente gagne', () =>
   assert.ok(journal[journal.length - 1][5].startsWith('ignorée'));
 });
 
-test('conflit sur une opération : montants additionnés, descriptions fusionnées avec auteurs', () => {
+test('conflict on a transaction: amounts added up, descriptions merged with authors', () => {
   const app = fresh();
   const r0 = app.post({ ...A, since: 0, changes: [op('t1', 1000, { ...opData, montant: 30000, note: 'Marché' })] });
   const base = r0.acks.operations.t1;
   assert.ok(base > 0);
-  // A et B modifient chacun hors ligne à partir de la même version.
+  // A and B each edit offline from the same version.
   app.post({ ...A, since: r0.rev, changes: [op('t1', 2000, { ...opData, montant: 35000, note: 'Marché + pain' }, { baseRev: base })] });
   const r = app.post({ ...B, since: 0, changes: [op('t1', 3000, { ...opData, montant: 20000, note: 'Épicerie' }, { baseRev: base })] });
   assert.strictEqual(r.conflicts, 1);
@@ -75,12 +75,12 @@ test('conflit sur une opération : montants additionnés, descriptions fusionné
   assert.strictEqual(row.note, '• Téléphone A : Marché + pain\n• Téléphone B : Épicerie');
   const details = JSON.parse(row.conflit_details);
   assert.deepStrictEqual(details.map((d) => [d.appareil, d.montant]), [['Téléphone A', 35000], ['Téléphone B', 20000]]);
-  // A reçoit aussi la version fusionnée.
+  // A also receives the merged version.
   const ra = app.post({ ...A, since: r0.rev + 1, changes: [] });
   assert.strictEqual(ra.rows.operations[0].montant, 55000);
 });
 
-test('B reçoit lui-même la version fusionnée (malgré le filtre « pas d\'écho »)', () => {
+test('B itself receives the merged version (despite the no-echo filter)', () => {
   const app = fresh();
   const r0 = app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
   app.post({ ...A, since: r0.rev, changes: [op('t1', 2000, { ...opData, montant: 1 }, { baseRev: r0.rev })] });
@@ -89,7 +89,7 @@ test('B reçoit lui-même la version fusionnée (malgré le filtre « pas d\'éc
   assert.strictEqual(r.rows.operations[0].montant, 3);
 });
 
-test('plusieurs conflits : chaque nouvelle version s\'ajoute', () => {
+test('several conflicts: each new version is added', () => {
   const app = fresh();
   const C = { key: 'k', deviceId: 'dev-c', deviceName: 'Téléphone C' };
   const r0 = app.post({ ...A, since: 0, changes: [op('t1', 1000, { ...opData, montant: 10000, note: 'a' })] });
@@ -104,7 +104,7 @@ test('plusieurs conflits : chaque nouvelle version s\'ajoute', () => {
   assert.ok(row.note.endsWith('• Téléphone C : c'));
 });
 
-test('rectification : une modification à jour (baseRev récent) lève le conflit', () => {
+test('correction: an up-to-date change (recent baseRev) clears the conflict', () => {
   const app = fresh();
   const r0 = app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
   app.post({ ...A, since: r0.rev, changes: [op('t1', 2000, { ...opData, montant: 1 }, { baseRev: r0.rev })] });
@@ -117,7 +117,7 @@ test('rectification : une modification à jour (baseRev récent) lève le confli
   assert.strictEqual(Number(ra.rows.operations[0].conflit), 0);
 });
 
-test('modifiée ailleurs puis supprimée ici : ligne conservée, conflit signalé', () => {
+test('modified elsewhere then deleted here: row kept, conflict flagged', () => {
   const app = fresh();
   const r0 = app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
   app.post({ ...A, since: r0.rev, changes: [op('t1', 2000, { ...opData, montant: 7 }, { baseRev: r0.rev })] });
@@ -129,9 +129,9 @@ test('modifiée ailleurs puis supprimée ici : ligne conservée, conflit signal�
   assert.ok(row.note.includes('Téléphone B : (a supprimé)'));
 });
 
-test('budgets : plafonds additionnés et descriptions fusionnées', () => {
+test('budgets: limits added up and descriptions merged', () => {
   const app = fresh();
-  const bud = (at, plafond, description, extra = {}) => ({ table: 'budgets', uid: 's1_2026-12', op: 'upsert', updatedAt: at, data: { sous_categorie_uid: 's1', sous_categorie: 'Loyer', mois: '2026-12', plafond, description }, ...extra });
+  const bud = (at, limit, description, extra = {}) => ({ table: 'budgets', uid: 's1_2026-12', op: 'upsert', updatedAt: at, data: { sous_categorie_uid: 's1', sous_categorie: 'Loyer', mois: '2026-12', plafond: limit, description }, ...extra });
   const r0 = app.post({ ...A, since: 0, changes: [bud(1000, 500000, 'Loyer')] });
   app.post({ ...A, since: r0.rev, changes: [bud(2000, 600000, 'Hausse', { baseRev: r0.rev })] });
   const r = app.post({ ...B, since: 0, changes: [bud(3000, 100000, 'Charges', { baseRev: r0.rev })] });
@@ -141,7 +141,16 @@ test('budgets : plafonds additionnés et descriptions fusionnées', () => {
   assert.strictEqual(row.description, '• Téléphone A : Hausse\n• Téléphone B : Charges');
 });
 
-test('version inconnue (baseRev 0) : pas de fusion, la plus récente gagne', () => {
+test('quantity budgets: unit price and quantity transmitted', () => {
+  const app = fresh();
+  app.post({ ...A, since: 0, changes: [{ table: 'budgets', uid: 's1_2026-12', op: 'upsert', updatedAt: 1000, data: { sous_categorie_uid: 's1', sous_categorie: 'Riz', mois: '2026-12', plafond: 75000, description: '', prix_unitaire: 2500, quantite: 30 } }] });
+  const row = app.post({ ...B, since: 0, changes: [] }).rows.budgets[0];
+  assert.strictEqual(row.plafond, 75000);
+  assert.strictEqual(row.prix_unitaire, 2500);
+  assert.strictEqual(row.quantite, 30);
+});
+
+test('unknown version (baseRev 0): no merge, the most recent wins', () => {
   const app = fresh();
   app.post({ ...A, since: 0, changes: [op('t1', 5000, { ...opData, montant: 30000 })] });
   const r = app.post({ ...B, since: 0, changes: [op('t1', 4000, { ...opData, montant: 99999 })] });
@@ -150,7 +159,7 @@ test('version inconnue (baseRev 0) : pas de fusion, la plus récente gagne', () 
   assert.strictEqual(r.rows.operations[0].montant, 30000);
 });
 
-test('sous-catégorie : la case « épargne » est transmise', () => {
+test('sub-category: the savings flag is transmitted', () => {
   const app = fresh();
   app.post({ ...A, since: 0, changes: [{ table: 'sous_categories', uid: 's9', op: 'upsert', updatedAt: 1000,
     data: { categorie_uid: 'seed-cat-8', categorie: 'Épargne', nom: 'Épargne', ordre: 0, epargne: true } }] });
@@ -158,23 +167,23 @@ test('sous-catégorie : la case « épargne » est transmise', () => {
   assert.strictEqual(r.rows.sous_categories[0].epargne, true);
 });
 
-test('même contenu envoyé par deux appareils : pas de conflit', () => {
+test('same content sent by two devices: no conflict', () => {
   const app = fresh();
   const r0 = app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
   const r = app.post({ ...B, since: 0, changes: [op('t1', 2000, opData, { baseRev: 0 })] });
   assert.strictEqual(r.conflicts, 0);
 });
 
-test('suppression : tombstone renvoyé aux autres appareils', () => {
+test('deletion: tombstone returned to the other devices', () => {
   const app = fresh();
   const r1 = app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
   app.post({ ...A, since: r1.rev, changes: [{ table: 'operations', uid: 't1', op: 'delete', updatedAt: 2000 }] });
   const r = app.post({ ...B, since: r1.rev, changes: [] });
   assert.strictEqual(r.rows.operations[0].supprime, true);
-  assert.strictEqual(r.rows.operations[0].montant, 25000); // les données restent pour l'historique
+  assert.strictEqual(r.rows.operations[0].montant, 25000); // the data stays for the history
 });
 
-test('journal : appareil et action tracés', () => {
+test('journal: device and action recorded', () => {
   const app = fresh();
   app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
   app.post({ ...B, since: 0, changes: [op('t1', 2000, opData)] });
@@ -184,7 +193,7 @@ test('journal : appareil et action tracés', () => {
   assert.strictEqual(j[2][1], 'Téléphone B'); assert.strictEqual(j[2][5], 'modification');
 });
 
-test('beaucoup de lignes : la feuille s\'agrandit', () => {
+test('many rows: the sheet grows', () => {
   const app = fresh();
   const changes = [];
   for (let i = 0; i < 1500; i++) changes.push(op('t' + i, 1000 + i, opData));
@@ -193,7 +202,7 @@ test('beaucoup de lignes : la feuille s\'agrandit', () => {
   assert.strictEqual(app.sheets.operations.cells.length, 1501);
 });
 
-test('brouillon : transmis et lisible', () => {
+test('draft: transmitted and readable', () => {
   const app = fresh();
   app.post({ ...A, since: 0, changes: [op('d1', 1000, { ...opData, brouillon: true })] });
   const r = app.post({ ...B, since: 0, changes: [] });
@@ -201,10 +210,10 @@ test('brouillon : transmis et lisible', () => {
   assert.ok(app.sheets.journal.cells[1][6].includes('(brouillon)'));
 });
 
-test('ancienne feuille sans colonne « brouillon » : colonne ajoutée à la fin, données intactes', () => {
+test('old sheet without a brouillon column: column added at the end, data intact', () => {
   const app = fresh();
   app.post({ ...A, since: 0, changes: [op('t1', 1000, opData)] });
-  // Simule une feuille créée par l'ancienne version : on retire la colonne « brouillon ».
+  // Simulates a sheet created by the old version: remove the "brouillon" column.
   const sh = app.sheets.operations;
   const col = sh.cells[0].indexOf('brouillon');
   sh.cells.forEach((r) => r.splice(col, 1));
@@ -218,4 +227,4 @@ test('ancienne feuille sans colonne « brouillon » : colonne ajoutée à la fin
   assert.strictEqual(byUid.t2.brouillon, true);
 });
 
-console.log(`${n} tests réussis`);
+console.log(`${n} tests passed`);

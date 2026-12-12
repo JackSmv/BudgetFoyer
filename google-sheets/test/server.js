@@ -1,5 +1,5 @@
-// Serveur local qui exécute Code.gs (pour tester l'application sans compte Google).
-// Usage : node server.js [port] [secret]
+// Local server that runs Code.gs (to test the app without a Google account).
+// Usage: node server.js [port] [secret]
 const http = require('http');
 const { createContext } = require('./mock');
 
@@ -29,4 +29,4 @@ http.createServer((req, res) => {
       } catch (e) {}
     }
   });
-}).listen(port, () => console.log(`Serveur de test sur http://127.0.0.1:${port} (clé « ${secret} »)`));
+}).listen(port, () => console.log(`Test server on http://127.0.0.1:${port} (key "${secret}")`));

@@ -10,12 +10,12 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 
-/** Échange avec le script Google Apps Script (une requête = envoi + réception). */
+/** Exchange with the Google Apps Script (one request = upload + download). */
 fun interface SyncApi {
     fun exchange(url: String, body: JSONObject): JSONObject
 }
 
-/** [offline] : le serveur est injoignable (pas d'internet) ; les modifications restent en attente. */
+/** [offline]: the server is unreachable (no internet); changes stay queued. */
 class SyncException(message: String, val offline: Boolean = false) : Exception(message)
 
 private const val OFFLINE = "Hors ligne"
@@ -30,7 +30,7 @@ class HttpSyncApi : SyncApi {
         try {
             conn.requestMethod = "POST"
             conn.doOutput = true
-            // Apps Script répond par une redirection vers googleusercontent.com : on la suit.
+            // Apps Script answers with a redirect to googleusercontent.com: follow it.
             conn.instanceFollowRedirects = true
             conn.connectTimeout = 20_000
             conn.readTimeout = 60_000

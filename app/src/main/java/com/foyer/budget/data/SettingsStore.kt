@@ -8,12 +8,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
-/** Configuration de la synchronisation Google Sheets. */
+/** Google Sheets sync configuration. */
 data class SyncConfig(val scriptUrl: String = "", val secret: String = "") {
     val isConfigured get() = scriptUrl.isNotBlank() && secret.isNotBlank()
 }
 
-/** Préférences simples de l'application. */
+/** Simple app preferences. */
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -21,16 +21,16 @@ class SettingsStore(context: Context) {
     val currency: StateFlow<String> = _currency.asStateFlow()
 
     private val _payday = MutableStateFlow(prefs.getInt(KEY_PAYDAY, DEFAULT_PAYDAY))
-    /** Jour du mois à partir duquel le salaire du mois suivant arrive habituellement. */
+    /** Day of the month from which next month's salary usually arrives. */
     val payday: StateFlow<Int> = _payday.asStateFlow()
 
-    /** Identifiant unique et permanent de ce téléphone. */
+    /** Unique, permanent identifier of this phone. */
     val deviceId: String = prefs.getString(KEY_DEVICE_ID, null) ?: UUID.randomUUID().toString().also {
         prefs.edit { putString(KEY_DEVICE_ID, it) }
     }
 
     private val _deviceName = MutableStateFlow(prefs.getString(KEY_DEVICE_NAME, null) ?: defaultDeviceName())
-    /** Nom lisible de l'appareil, enregistré avec chaque modification (traçabilité). */
+    /** Readable device name, saved with every change (traceability). */
     val deviceName: StateFlow<String> = _deviceName.asStateFlow()
 
     private val _sync = MutableStateFlow(
@@ -38,20 +38,20 @@ class SettingsStore(context: Context) {
     )
     val syncConfig: StateFlow<SyncConfig> = _sync.asStateFlow()
 
-    /** Curseur serveur : tout ce qui a une révision supérieure n'a pas encore été reçu. */
+    /** Server cursor: everything with a higher revision has not been received yet. */
     var lastRev: Long
         get() = prefs.getLong(KEY_LAST_REV, 0)
         set(v) = prefs.edit { putLong(KEY_LAST_REV, v) }
 
     /**
-     * Vrai une fois les révisions serveur des lignes reçues (v5). Avant, on retélécharge tout pour
-     * connaître la version de chaque ligne et ne pas signaler de faux conflits.
+     * True once the server revisions of rows have been received (v5). Before that, everything is downloaded again
+     * to learn each row's version and avoid reporting false conflicts.
      */
     var revisionsKnown: Boolean
         get() = prefs.getBoolean("sync_revisions_known", false)
         set(v) = prefs.edit { putBoolean("sync_revisions_known", v) }
 
-    /** Vrai une fois que toutes les données locales ont été envoyées au moins une fois. */
+    /** True once all local data has been uploaded at least once. */
     var initialUploadDone: Boolean
         get() = prefs.getBoolean(KEY_INITIAL_UPLOAD, false)
         set(v) = prefs.edit { putBoolean(KEY_INITIAL_UPLOAD, v) }
@@ -77,7 +77,7 @@ class SettingsStore(context: Context) {
         _deviceName.value = n
     }
 
-    /** Changer de feuille repart de zéro : tout sera renvoyé puis relu. */
+    /** Switching sheets starts over: everything will be sent again and re-read. */
     fun setSyncConfig(config: SyncConfig) {
         val trimmed = SyncConfig(config.scriptUrl.trim(), config.secret.trim())
         if (trimmed.scriptUrl != _sync.value.scriptUrl) {

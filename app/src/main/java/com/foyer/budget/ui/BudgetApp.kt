@@ -55,7 +55,7 @@ private object Routes {
     const val EDIT = "edit?id={id}&sub={sub}&amount={amount}"
     const val SETTINGS = "settings"
     fun edit(id: Long? = null) = if (id == null) "edit" else "edit?id=$id"
-    /** Nouvelle opération préremplie depuis le budget d'un intitulé. */
+    /** New transaction prefilled from a sub-category's budget. */
     fun editFromBudget(subId: Long, amountCents: Long?) = "edit?sub=$subId&amount=${amountCents ?: -1}"
 }
 
@@ -64,7 +64,7 @@ private object Routes {
 fun BudgetApp(navController: NavHostController = rememberNavController()) {
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
-    // Barre du bas sur toutes les pages, masquée seulement pendant la saisie au clavier.
+    // Bottom bar on every page, hidden only while typing on the keyboard.
     val showBottomBar = !WindowInsets.isImeVisible
     val openSettings: (() -> Unit)? =
         if (currentRoute == Routes.SETTINGS) null
@@ -115,7 +115,7 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
             startDestination = TopLevel.Dashboard.route,
             modifier = Modifier.padding(padding),
         ) {
-            // Chaque page (sauf la saisie) : tirer vers le bas tout en haut pour mettre les données à jour.
+            // Every page (except the edit form): pull down at the very top to refresh the data.
             composable(TopLevel.Dashboard.route) {
                 Refreshable {
                     DashboardScreen(

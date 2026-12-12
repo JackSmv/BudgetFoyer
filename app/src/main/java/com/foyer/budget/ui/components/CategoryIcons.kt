@@ -51,8 +51,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Icônes proposées pour les catégories. La clé (texte) est enregistrée et synchronisée (colonne `icone`) ;
- * toutes les sous-catégories reprennent l'icône de leur catégorie.
+ * Icons offered for categories. The key (text) is stored and synced (`icone` column);
+ * all sub-categories use their category's icon.
  */
 val CategoryIcons: List<Pair<String, ImageVector>> = listOf(
     "home" to Icons.Outlined.Home,
@@ -96,7 +96,7 @@ private val iconsByKey = CategoryIcons.toMap()
 
 fun categoryIcon(key: String?): ImageVector? = key?.let(iconsByKey::get)
 
-/** Icône de la catégorie dans sa couleur (ou pastille de couleur si la catégorie n'a pas d'icône). */
+/** Category icon in its color (or a color dot if the category has no icon). */
 @Composable
 fun CategoryIconDot(icon: String?, color: Color, size: Dp = 18.dp) {
     val vector = categoryIcon(icon)
@@ -104,7 +104,7 @@ fun CategoryIconDot(icon: String?, color: Color, size: Dp = 18.dp) {
     else Icon(vector, null, tint = color, modifier = Modifier.size(size))
 }
 
-/** Icône sur un fond rond de la couleur, en petit (listes, menus). */
+/** Small icon on a round background of the color (lists, menus). */
 @Composable
 fun CategoryIconBadge(icon: String?, color: Color, size: Dp = 28.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {

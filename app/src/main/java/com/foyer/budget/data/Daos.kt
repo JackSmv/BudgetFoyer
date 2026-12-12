@@ -40,7 +40,7 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :id") suspend fun categoryById(id: Long): Category?
     @Query("SELECT * FROM sub_categories WHERE id = :id") suspend fun subById(id: Long): SubCategory?
 
-    /** Quand un intitulé change de catégorie, son historique le suit. */
+    /** When a sub-category moves to another category, its history follows it. */
     @Query("UPDATE transactions SET categoryId = :categoryId WHERE subCategoryId = :subCategoryId")
     suspend fun moveTransactions(subCategoryId: Long, categoryId: Long)
 }
@@ -60,8 +60,8 @@ interface MemberDao {
 }
 
 /**
- * Vrai (1) quand l'opération `t` est une dépense saisie sur l'intitulé d'une épargne budgétée pour son mois :
- * le budget vaut allocation (déjà déduite du solde du mois) et l'opération est une dépense de cette épargne.
+ * True (1) when transaction `t` is an expense entered on a savings sub-category budgeted for its month:
+ * the budget is the allocation (already deducted from the month balance) and the transaction is spending from those savings.
  */
 const val SAVINGS_BUDGET_TX = """(t.type = 'EXPENSE' AND EXISTS (
     SELECT 1 FROM budgets sb JOIN sub_categories ss ON ss.id = sb.subCategoryId
@@ -85,7 +85,7 @@ interface TransactionDao {
     )
     fun observeForMonth(month: String): Flow<List<TransactionDetails>>
 
-    /** Tous les brouillons, quel que soit le mois. */
+    /** All drafts, whatever the month. */
     @Query(
         """
         SELECT t.*, c.name AS categoryName, c.colorArgb AS categoryColor, c.kind AS categoryKind, c.icon AS categoryIcon,
@@ -102,7 +102,7 @@ interface TransactionDao {
     )
     fun observeDrafts(): Flow<List<TransactionDetails>>
 
-    /** Toutes les opérations comptabilisées, tous mois confondus (recherche). */
+    /** All posted transactions, across all months (search). */
     @Query(
         """
         SELECT t.*, c.name AS categoryName, c.colorArgb AS categoryColor, c.kind AS categoryKind, c.icon AS categoryIcon,
@@ -158,8 +158,8 @@ interface TransactionDao {
     fun observeAggregates(type: TransactionType): Flow<List<Aggregate>>
 
     /**
-     * Montants alloués à chaque épargne, par mois : le budget de l'intitulé d'épargne quand il est budgété,
-     * sinon les opérations saisies sur cet intitulé.
+     * Amounts allocated to each savings fund, per month: the savings sub-category's budget when it has one,
+     * otherwise the transactions entered on that sub-category.
      */
     @Query(
         """
@@ -175,7 +175,7 @@ interface TransactionDao {
     )
     fun observeSavingsAllocations(): Flow<List<SavingsAllocation>>
 
-    /** Dépenses de chaque épargne, par mois et catégorie : opérations saisies sur l'intitulé d'une épargne budgétée ce mois-là. */
+    /** Spending of each savings fund, per month and category: transactions on a savings sub-category budgeted that month. */
     @Query(
         """
         SELECT t.budgetMonth AS month, t.subCategoryId AS fundId,
@@ -201,7 +201,7 @@ interface TransactionDao {
     @Query("SELECT uid FROM transactions WHERE memberId = :memberId")
     suspend fun uidsForMember(memberId: Long): List<String>
 
-    /** Dépenses déjà imputées à un intitulé pour un mois, hors l'opération [excludeId]. */
+    /** Expenses already charged to a sub-category for a month, excluding transaction [excludeId]. */
     @Query(
         """
         SELECT COALESCE(SUM(amountCents), 0) FROM transactions
@@ -257,7 +257,7 @@ interface OutboxDao {
     @Query("SELECT EXISTS(SELECT 1 FROM sync_outbox WHERE entity = :entity AND uid = :uid)")
     suspend fun isPending(entity: String, uid: String): Boolean
 
-    /** Retire l'entrée seulement si elle n'a pas été modifiée entre-temps. */
+    /** Removes the entry only if it has not been modified in the meantime. */
     @Query("DELETE FROM sync_outbox WHERE entity = :entity AND uid = :uid AND queuedAt = :queuedAt")
     suspend fun remove(entity: String, uid: String, queuedAt: Long)
 }

@@ -25,7 +25,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 
-/** Point de départ du trait : l'élément touché dans le graphique (coordonnées locales au graphique). */
+/** Start point of the line: the touched element in the chart (coordinates local to the chart). */
 internal class LinkSource(
     val key: Any,
     val coords: LayoutCoordinates,
@@ -35,19 +35,19 @@ internal class LinkSource(
 )
 
 /**
- * Relie l'élément touché d'un graphique (part d'anneau, barre) à la ligne qui le détaille,
- * par un trait coudé dessiné dans la zone qui les contient tous les deux ([LinkedChartArea]).
+ * Links the touched element of a chart (donut slice, bar) to the row that details it,
+ * with an elbow line drawn in the area that contains both ([LinkedChartArea]).
  */
 @Stable
 class ChartLink {
     internal var container: LayoutCoordinates? = null
     internal var source by mutableStateOf<LinkSource?>(null)
     internal val targets = mutableStateMapOf<Any, LayoutCoordinates>()
-    /** Incrémenté à chaque déplacement (défilement, mise en page) pour redessiner le trait. */
+    /** Incremented on every move (scroll, layout) to redraw the line. */
     internal var tick by mutableIntStateOf(0)
 }
 
-/** Zone (graphique + légende ou détail) dans laquelle le trait de liaison est dessiné, derrière le contenu. */
+/** Area (chart + legend or detail) in which the link line is drawn, behind the content. */
 @Composable
 fun LinkedChartArea(modifier: Modifier = Modifier, content: @Composable ColumnScope.(ChartLink) -> Unit) {
     val link = remember { ChartLink() }
@@ -81,12 +81,12 @@ fun LinkedChartArea(modifier: Modifier = Modifier, content: @Composable ColumnSc
     ) { content(link) }
 }
 
-/** Marque une ligne (légende, détail) comme l'élément [key] relié au graphique. */
+/** Marks a row (legend, detail) as element [key] linked to the chart. */
 @Composable
 fun Modifier.chartLinkTarget(link: ChartLink?, key: Any): Modifier {
     if (link == null) return this
     val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    // La clé peut changer sans que la ligne bouge (même emplacement, autre élément).
+    // The key can change without the row moving (same place, different element).
     SideEffect { holder[0]?.let { link.targets[key] = it } }
     return onGloballyPositioned {
         holder[0] = it
@@ -95,7 +95,7 @@ fun Modifier.chartLinkTarget(link: ChartLink?, key: Any): Modifier {
     }
 }
 
-/** Publie le point de départ du trait pour l'élément sélectionné d'un graphique. */
+/** Publishes the line's start point for the selected element of a chart. */
 @Composable
 internal fun Modifier.chartLinkSource(
     link: ChartLink?,

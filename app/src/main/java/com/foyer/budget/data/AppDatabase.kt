@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Category::class, SubCategory::class, Member::class, Transaction::class, Budget::class, OutboxEntry::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -23,14 +23,14 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "budget_foyer.db")
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
-                // La v1 n'était qu'un prototype : on repart d'une base vide.
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                // v1 was only a prototype: start again from an empty database.
                 .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
                 .addCallback(SeedCallback)
                 .build()
     }
 
-    /** Insère les catégories par défaut quand la base est vide. */
+    /** Inserts the default categories when the database is empty. */
     private object SeedCallback : Callback() {
         override fun onOpen(db: SupportSQLiteDatabase) {
             val empty = db.query("SELECT (SELECT COUNT(*) FROM categories) + (SELECT COUNT(*) FROM transactions)")
@@ -41,8 +41,8 @@ abstract class AppDatabase : RoomDatabase() {
 }
 
 /**
- * v2 -> v3 : identifiants globaux, traçabilité (date + appareil) et file d'attente de synchronisation.
- * Les éléments par défaut reçoivent les mêmes identifiants que sur une installation neuve.
+ * v2 -> v3: global identifiers, traceability (date + device) and sync queue.
+ * Default items get the same identifiers as on a fresh install.
  */
 val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -77,14 +77,14 @@ val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
     }
 }
 
-/** v3 -> v4 : opérations en brouillon. */
+/** v3 -> v4: draft transactions. */
 val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `transactions` ADD COLUMN `draft` INTEGER NOT NULL DEFAULT 0")
     }
 }
 
-/** v4 -> v5 : descriptions des budgets, détection et suivi des conflits de synchronisation. */
+/** v4 -> v5: budget descriptions, sync conflict detection and tracking. */
 val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         for (table in listOf("transactions", "budgets")) {
@@ -97,7 +97,7 @@ val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
     }
 }
 
-/** v5 -> v6 : icône des catégories (icônes par défaut pour les catégories d'origine). */
+/** v5 -> v6: category icons (default icons for the original categories). */
 val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `categories` ADD COLUMN `icon` TEXT NOT NULL DEFAULT ''")
@@ -107,31 +107,39 @@ val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
     }
 }
 
-/** v6 -> v7 : intitulés marqués comme épargne. */
+/** v6 -> v7: sub-categories flagged as savings. */
 val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `sub_categories` ADD COLUMN `isSavings` INTEGER NOT NULL DEFAULT 0")
     }
 }
 
-/** v7 -> v8 : dépenses payées avec une épargne. */
+/** v7 -> v8: expenses paid from savings. */
 val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `transactions` ADD COLUMN `savingsSubId` INTEGER")
     }
 }
 
+/** v8 -> v9: budgets entered as a quantity (unit price × quantity). */
+val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `budgets` ADD COLUMN `unitPriceCents` INTEGER")
+        db.execSQL("ALTER TABLE `budgets` ADD COLUMN `quantity` REAL")
+    }
+}
+
 internal object DefaultCatalog {
     private class Seed(val name: String, val kind: CategoryKind, val color: Long, val subs: List<String>)
 
-    /** Icônes des catégories d'origine, dans l'ordre (seed-cat-1 … seed-cat-13). */
+    /** Icons of the original categories, in order (seed-cat-1 … seed-cat-13). */
     val defaultIcons = listOf(
         "home", "restaurant", "car", "cleaning", "family", "phone", "health", "savings",
         "cart", "celebration", "warning", "payments", "gift",
     )
 
     private val seeds = listOf(
-        // Charges fixes
+        // Fixed expenses
         Seed("Logement & énergie", CategoryKind.FIXED, 0xFF5B7C99, listOf("Loyer", "Électricité", "Gaz")),
         Seed("Alimentation", CategoryKind.FIXED, 0xFFF2C14E, listOf("Repas journalier", "Repas Dimanche", "Collation")),
         Seed("Transport", CategoryKind.FIXED, 0xFF8FB3C9, listOf("Frais bus", "Essence moto", "Vidange moto", "Parking mensuel", "Gasoil voiture")),
@@ -140,18 +148,18 @@ internal object DefaultCatalog {
         Seed("Communication", CategoryKind.FIXED, 0xFF3E5C76, listOf("Crédit téléphonie", "Abonnement Starlink")),
         Seed("Santé & soins", CategoryKind.FIXED, 0xFFC97B63, listOf("Santé", "Skin care")),
         Seed("Épargne & réserves", CategoryKind.FIXED, 0xFF9C89B8, listOf("Épargne", "Provision", "Marges mensuelles")),
-        // Charges variables
+        // Variable expenses
         Seed("Courses & achats", CategoryKind.VARIABLE, 0xFFD9B44A, listOf("Courses", "Vêtements", "Équipement maison")),
         Seed("Loisirs & sorties", CategoryKind.VARIABLE, 0xFF6FA3A0, listOf("Sorties", "Restaurant", "Vacances")),
         Seed("Imprévus", CategoryKind.VARIABLE, 0xFFB5838D, listOf("Réparations", "Divers")),
-        // Revenus
+        // Income
         Seed("Salaires", CategoryKind.INCOME, 0xFF4E8F72, listOf("Salaire 1", "Salaire 2")),
         Seed("Autres revenus", CategoryKind.INCOME, 0xFF8D9AA8, listOf("Primes", "Revenus divers")),
     )
 
     /**
-     * Les éléments par défaut ont des identifiants fixes (« seed-cat-1 », « seed-sub-1 »…),
-     * identiques sur tous les téléphones : ils ne sont donc jamais dupliqués à la synchronisation.
+     * Default items have fixed identifiers ("seed-cat-1", "seed-sub-1"…),
+     * identical on every phone: they are therefore never duplicated by sync.
      */
     fun insert(db: SupportSQLiteDatabase) {
         var subId = 0L
