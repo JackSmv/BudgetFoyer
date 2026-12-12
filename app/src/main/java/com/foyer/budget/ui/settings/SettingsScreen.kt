@@ -1,0 +1,479 @@
+package com.foyer.budget.ui.settings
+
+import com.foyer.budget.ui.components.SavingsTag
+import com.foyer.budget.data.TransactionType
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.foyer.budget.ui.components.CategoryIcons
+import com.foyer.budget.ui.components.CategoryIconDot
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import com.foyer.budget.ui.components.subCategoryColor
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.foyer.budget.data.Catalog
+import com.foyer.budget.data.Category
+import com.foyer.budget.data.CategoryKind
+import com.foyer.budget.data.Member
+import com.foyer.budget.data.SubCategory
+import com.foyer.budget.ui.AppViewModelProvider
+import com.foyer.budget.ui.components.CategoryAvatar
+import com.foyer.budget.ui.components.CategoryPalette
+import com.foyer.budget.ui.components.ColorDot
+import com.foyer.budget.ui.components.MoneySettings
+import com.foyer.budget.ui.components.SectionCard
+import com.foyer.budget.ui.components.SelectorField
+import com.foyer.budget.ui.components.toColor
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel = viewModel(factory = AppViewModelProvider.Factory),
+) {
+    val catalog by viewModel.catalog.collectAsStateWithLifecycle()
+    val members by viewModel.members.collectAsStateWithLifecycle()
+    val currency by viewModel.currency.collectAsStateWithLifecycle()
+    val payday by viewModel.payday.collectAsStateWithLifecycle()
+    var editCategory by remember { mutableStateOf<Category?>(null) }
+    var editSub by remember { mutableStateOf<SubCategory?>(null) }
+    var editMember by remember { mutableStateOf<Member?>(null) }
+    var expanded by rememberSaveable { mutableStateOf(setOf<Long>()) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            windowInsets = WindowInsets(0.dp),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            title = { Text("Réglages") },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+        )
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            item {
+                SyncSection(viewModel) { msg -> scope.launch { snackbar.showSnackbar(msg) } }
+            }
+            item {
+                SectionCard(title = "Devise") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MoneySettings.choices.forEach { (code, label) ->
+                            FilterChip(
+                                selected = currency == code,
+                                onClick = { viewModel.setCurrency(code) },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                SectionCard(title = "Arrivée du salaire") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("À partir du", Modifier.weight(1f))
+                        FilledTonalIconButton(onClick = { viewModel.setPayday(payday - 1) }) { Icon(Icons.Outlined.Remove, "Moins") }
+                        Text("$payday", Modifier.width(44.dp), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        FilledTonalIconButton(onClick = { viewModel.setPayday(payday + 1) }) { Icon(Icons.Outlined.Add, "Plus") }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Un revenu saisi à partir de ce jour est proposé pour le mois suivant (salaire anticipé). " +
+                            "Les dépenses payées avec ce salaire avant le 1er du mois se marquent « Déjà consommé » : " +
+                            "elles sont déduites du salaire du mois suivant.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            item {
+                SectionCard(
+                    title = "Membres du foyer",
+                    action = { IconButton(onClick = { editMember = Member(name = "") }) { Icon(Icons.Outlined.Add, "Ajouter un membre") } },
+                ) {
+                    if (members.isEmpty()) {
+                        Text("Ajoutez les membres du foyer pour savoir qui a payé quoi.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    members.forEach { m ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { editMember = m }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Text(m.name)
+                        }
+                    }
+                }
+            }
+            CategoryKind.entries.forEach { kind ->
+                item(key = kind.name) {
+                    SectionCard(
+                        title = kind.label,
+                        action = {
+                            IconButton(onClick = {
+                                editCategory = Category(
+                                    name = "", kind = kind,
+                                    // Première couleur libre de la palette.
+                                    colorArgb = CategoryPalette.firstOrNull { p -> catalog.categories.none { it.colorArgb == p } }
+                                        ?: CategoryPalette[catalog.categories.size % CategoryPalette.size],
+                                )
+                            }) { Icon(Icons.Outlined.Add, "Ajouter une catégorie") }
+                        },
+                    ) {
+                        catalog.ofKind(kind).forEachIndexed { i, c ->
+                            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            CategoryBlock(
+                                category = c,
+                                subs = catalog.subsOf(c.id),
+                                expanded = c.id in expanded,
+                                onToggle = { expanded = if (c.id in expanded) expanded - c.id else expanded + c.id },
+                                onEdit = { editCategory = c },
+                                onEditSub = { editSub = it },
+                                onAddSub = { editSub = SubCategory(categoryId = c.id, name = "") },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
+
+    editCategory?.let { c ->
+        CategoryDialog(
+            initial = c,
+            onDismiss = { editCategory = null },
+            usedColors = catalog.categories.filter { it.id != c.id }.groupBy({ it.colorArgb }, { it.name }),
+            onSave = { viewModel.saveCategory(it); editCategory = null },
+            onDelete = if (c.id != 0L) ({ viewModel.deleteCategory(c); editCategory = null }) else null,
+        )
+    }
+    editSub?.let { s ->
+        SubCategoryDialog(
+            initial = s,
+            catalog = catalog,
+            onDismiss = { editSub = null },
+            onSave = { viewModel.saveSub(it, s.categoryId); editSub = null },
+            onDelete = if (s.id != 0L) ({ viewModel.deleteSub(s); editSub = null }) else null,
+        )
+    }
+    editMember?.let { m ->
+        NameDialog(
+            title = if (m.id == 0L) "Nouveau membre" else "Modifier le membre",
+            label = "Prénom",
+            initial = m.name,
+            onDismiss = { editMember = null },
+            onSave = { viewModel.saveMember(m.copy(name = it)); editMember = null },
+            onDelete = if (m.id != 0L) ({ viewModel.deleteMember(m); editMember = null }) else null,
+        )
+    }
+}
+
+@Composable
+private fun CategoryBlock(
+    category: Category,
+    subs: List<SubCategory>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onEditSub: (SubCategory) -> Unit,
+    onAddSub: () -> Unit,
+) {
+    Column {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CategoryAvatar(category.name, category.colorArgb.toColor(), 36.dp, icon = category.icon)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(category.name, fontWeight = FontWeight.Medium)
+                Text("${subs.size} sous-catégorie(s)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Modifier ${category.name}") }
+            Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+        }
+        AnimatedVisibility(expanded) {
+            Column(Modifier.padding(start = 48.dp, bottom = 6.dp)) {
+                subs.forEachIndexed { i, s ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onEditSub(s) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CategoryIconDot(category.icon, subCategoryColor(category.colorArgb, i), 18.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(s.name, style = MaterialTheme.typography.bodyMedium)
+                        if (s.isSavings) {
+                            Spacer(Modifier.width(8.dp))
+                            SavingsTag()
+                        }
+                    }
+                }
+                if (subs.size > 1) {
+                    Text(
+                        "Les sous-catégories reprennent l'icône de la catégorie, dans une variante de sa couleur.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = onAddSub) {
+                    Icon(Icons.Outlined.Add, null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Ajouter une sous-catégorie")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryDialog(
+    initial: Category,
+    /** Couleurs déjà prises par d'autres catégories (couleur → noms). */
+    usedColors: Map<Long, List<String>>,
+    onDismiss: () -> Unit,
+    onSave: (Category) -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    var name by remember { mutableStateOf(initial.name) }
+    var kind by remember { mutableStateOf(initial.kind) }
+    var color by remember { mutableLongStateOf(initial.colorArgb) }
+    var icon by remember { mutableStateOf(initial.icon) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial.id == 0L) "Nouvelle catégorie" else "Modifier la catégorie") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Nom") }, singleLine = true)
+                // Une catégorie de dépense peut passer de fixe à variable, mais pas devenir un revenu.
+                if (initial.kind != CategoryKind.INCOME) {
+                    SingleChoiceSegmentedButtonRow {
+                        CategoryKind.expenseKinds.forEachIndexed { i, k ->
+                            SegmentedButton(
+                                selected = kind == k,
+                                onClick = { kind = k },
+                                shape = SegmentedButtonDefaults.itemShape(i, 2),
+                            ) { Text(if (k == CategoryKind.FIXED) "Fixe" else "Variable") }
+                        }
+                    }
+                }
+                Text("Icône (reprise par toutes ses sous-catégories)", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CategoryIcons.forEach { (key, vector) ->
+                        val selected = key == icon
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) color.toColor() else color.toColor().copy(alpha = 0.10f))
+                                .clickable { icon = key },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(vector, null, tint = if (selected) Color.White else color.toColor(), modifier = Modifier.size(22.dp))
+                        }
+                    }
+                }
+                Text("Couleur (synchronisée sur tous les téléphones)", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (CategoryPalette + listOf(initial.colorArgb).filter { it !in CategoryPalette }).forEach { c ->
+                        Box(
+                            Modifier
+                                .border(if (c == color) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .clickable { color = c },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ColorDot(c.toColor(), 30.dp)
+                            // Couleur déjà utilisée par une autre catégorie : petit point blanc.
+                            if (c in usedColors) Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.9f)))
+                        }
+                    }
+                }
+                usedColors[color]?.let { names ->
+                    Text(
+                        "Couleur déjà utilisée par : ${names.joinToString()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } ?: Text(
+                    "Un point blanc signale une couleur déjà prise par une autre catégorie.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (onDelete != null) {
+                    Text(
+                        "Supprimer la catégorie supprime aussi ses sous-catégories et leurs budgets. " +
+                            "Les opérations sont conservées (« Sans catégorie »).",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = { onSave(initial.copy(name = name.trim(), kind = kind, colorArgb = color, icon = icon)) }) {
+                Text("Enregistrer")
+            }
+        },
+        dismissButton = {
+            Row {
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("Annuler") }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SubCategoryDialog(
+    initial: SubCategory,
+    catalog: Catalog,
+    onDismiss: () -> Unit,
+    onSave: (SubCategory) -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    var name by remember { mutableStateOf(initial.name) }
+    var categoryId by remember { mutableLongStateOf(initial.categoryId) }
+    var isSavings by remember { mutableStateOf(initial.isSavings) }
+    val type = catalog.category(initial.categoryId)?.kind?.transactionType
+    val options = catalog.categories.filter { it.kind.transactionType == type }.map { it.id to it.name }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial.id == 0L) "Nouvelle sous-catégorie" else "Modifier la sous-catégorie") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Intitulé") }, singleLine = true)
+                SelectorField("Catégorie", categoryId, options, { categoryId = it })
+                if (type == TransactionType.EXPENSE) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable { isSavings = !isSavings }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = isSavings, onCheckedChange = { isSavings = it })
+                        Column(Modifier.weight(1f)) {
+                            Text("C'est une épargne", fontWeight = FontWeight.Medium)
+                            Text(
+                                "Considérée comme déjà dépensée (elle compte dans les dépenses), et suivie à part : " +
+                                    "accueil, vue globale (cumuls) et Analyses › Épargnes.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                if (onDelete != null) {
+                    Text(
+                        "Supprimer l'intitulé supprime ses budgets ; ses opérations restent dans la catégorie (« Non précisé »).",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank(), onClick = { onSave(initial.copy(name = name.trim(), categoryId = categoryId, isSavings = isSavings && type == TransactionType.EXPENSE)) }) {
+                Text("Enregistrer")
+            }
+        },
+        dismissButton = {
+            Row {
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("Annuler") }
+            }
+        },
+    )
+}
+
+@Composable
+private fun NameDialog(
+    title: String,
+    label: String,
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    var name by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(name, { name = it }, label = { Text(label) }, singleLine = true) },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim()) }) { Text("Enregistrer") } },
+        dismissButton = {
+            Row {
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("Annuler") }
+            }
+        },
+    )
+}

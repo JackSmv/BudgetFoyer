@@ -1,0 +1,144 @@
+package com.foyer.budget.ui
+
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.CalendarViewMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.foyer.budget.ui.analytics.AnalyticsScreen
+import com.foyer.budget.ui.components.LocalOpenSettings
+import com.foyer.budget.ui.components.Refreshable
+import com.foyer.budget.ui.budgets.BudgetsScreen
+import com.foyer.budget.ui.dashboard.DashboardScreen
+import com.foyer.budget.ui.history.HistoryScreen
+import com.foyer.budget.ui.settings.SettingsScreen
+import com.foyer.budget.ui.theme.DustyBlueDeep
+import com.foyer.budget.ui.transactions.EditTransactionScreen
+import com.foyer.budget.ui.transactions.TransactionsScreen
+
+private enum class TopLevel(val route: String, val label: String, val icon: ImageVector) {
+    Dashboard("dashboard", "Accueil", Icons.Outlined.Home),
+    Transactions("transactions", "Opérations", Icons.AutoMirrored.Outlined.ReceiptLong),
+    Budgets("budgets", "Budgets", Icons.Outlined.Savings),
+    History("history", "Vue globale", Icons.Outlined.CalendarViewMonth),
+    Analytics("analytics", "Analyses", Icons.Outlined.Insights),
+}
+
+private object Routes {
+    const val EDIT = "edit?id={id}"
+    const val SETTINGS = "settings"
+    fun edit(id: Long? = null) = if (id == null) "edit" else "edit?id=$id"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BudgetApp(navController: NavHostController = rememberNavController()) {
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    // Barre du bas sur toutes les pages, masquée seulement pendant la saisie au clavier.
+    val showBottomBar = !WindowInsets.isImeVisible
+    val openSettings: (() -> Unit)? =
+        if (currentRoute == Routes.SETTINGS) null
+        else ({ navController.navigate(Routes.SETTINGS) { launchSingleTop = true } })
+
+    fun goTo(dest: TopLevel) = navController.navigate(dest.route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    TopLevel.entries.forEach { dest ->
+                        NavigationBarItem(
+                            selected = currentRoute == dest.route,
+                            onClick = { goTo(dest) },
+                            icon = { Icon(dest.icon, contentDescription = null) },
+                            label = { Text(dest.label, maxLines = 1) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.secondary,
+                                selectedIconColor = DustyBlueDeep,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+        floatingActionButton = {
+            if (currentRoute == TopLevel.Dashboard.route || currentRoute == TopLevel.Transactions.route) {
+                FloatingActionButton(
+                    onClick = { navController.navigate(Routes.edit()) },
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = DustyBlueDeep,
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Ajouter une opération")
+                }
+            }
+        },
+    ) { padding ->
+        CompositionLocalProvider(LocalOpenSettings provides openSettings) {
+        NavHost(
+            navController = navController,
+            startDestination = TopLevel.Dashboard.route,
+            modifier = Modifier.padding(padding),
+        ) {
+            // Chaque page (sauf la saisie) : tirer vers le bas tout en haut pour mettre les données à jour.
+            composable(TopLevel.Dashboard.route) {
+                Refreshable {
+                    DashboardScreen(
+                        onSeeAll = { goTo(TopLevel.Transactions) },
+                        onOpenBudgets = { goTo(TopLevel.Budgets) },
+                        onEdit = { navController.navigate(Routes.edit(it)) },
+                    )
+                }
+            }
+            composable(TopLevel.Transactions.route) {
+                Refreshable { TransactionsScreen(onEdit = { navController.navigate(Routes.edit(it)) }) }
+            }
+            composable(TopLevel.Budgets.route) { Refreshable { BudgetsScreen() } }
+            composable(TopLevel.History.route) {
+                Refreshable { HistoryScreen(onEdit = { navController.navigate(Routes.edit(it)) }) }
+            }
+            composable(TopLevel.Analytics.route) { Refreshable { AnalyticsScreen() } }
+            composable(Routes.SETTINGS) { Refreshable { SettingsScreen(onBack = { navController.popBackStack() }) } }
+            composable(
+                route = Routes.EDIT,
+                arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = -1L }),
+            ) {
+                EditTransactionScreen(onDone = { navController.popBackStack() })
+            }
+        }
+        }
+    }
+}

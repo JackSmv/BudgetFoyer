@@ -1,0 +1,174 @@
+package com.foyer.budget.ui.dashboard
+
+import com.foyer.budget.ui.components.CategoryIconDot
+import com.foyer.budget.ui.components.subColor
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.foyer.budget.data.MonthSummary
+import com.foyer.budget.ui.AppViewModelProvider
+import com.foyer.budget.ui.components.BudgetOverviewCard
+import com.foyer.budget.ui.components.ColorDot
+import com.foyer.budget.ui.components.DonutChart
+import com.foyer.budget.ui.components.EmptyState
+import com.foyer.budget.ui.components.HeroSummaryCard
+import com.foyer.budget.ui.components.MonthSelector
+import com.foyer.budget.ui.components.PercentBarRow
+import com.foyer.budget.ui.components.ScreenHeader
+import com.foyer.budget.ui.components.SectionCard
+import com.foyer.budget.ui.components.SplitBar
+import com.foyer.budget.ui.components.TransactionRow
+import com.foyer.budget.ui.components.formatMoney
+import com.foyer.budget.ui.components.percent
+import com.foyer.budget.ui.components.toColor
+import com.foyer.budget.ui.theme.DustyBlue
+import com.foyer.budget.ui.theme.Mustard
+
+@Composable
+fun DashboardScreen(
+    onSeeAll: () -> Unit,
+    onOpenBudgets: () -> Unit,
+    onEdit: (Long) -> Unit,
+    viewModel: DashboardViewModel = viewModel(factory = AppViewModelProvider.Factory),
+) {
+    val s by viewModel.summary.collectAsStateWithLifecycle()
+    val savings by viewModel.savings.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("Budget Foyer", "Tableau de bord")
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+            item { MonthSelector(s.month, viewModel::selectMonth) }
+            item { HeroSummaryCard(s, savings = savings) }
+            item { BudgetOverviewCard(s, onOpenBudgets) }
+            item { FixedVariableCard(s) }
+            item { CategoryShareCard(s) }
+            item { SubCategoryShareCard(s) }
+            item {
+                SectionCard(title = "Dernières opérations", action = { TextButton(onClick = onSeeAll) { Text("Tout voir") } }) {
+                    if (s.transactions.isEmpty()) EmptyState("Aucune opération ce mois-ci.\nAppuyez sur + pour en ajouter une.")
+                    Column {
+                        s.transactions.take(5).forEach { item ->
+                            Box(Modifier.layout { m, c ->
+                                // La ligne déborde sur la marge intérieure de la carte pour garder son propre retrait.
+                                val extra = 18.dp.roundToPx() * 2
+                                val p = m.measure(c.copy(maxWidth = c.maxWidth + extra, minWidth = c.minWidth + extra))
+                                layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
+                            }) {
+                                TransactionRow(item) { onEdit(item.transaction.id) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FixedVariableCard(s: MonthSummary) {
+    if (s.expenseCents == 0L) return
+    SectionCard(title = "Charges fixes / variables") {
+        SplitBar(listOf(DustyBlue to s.fixedCents, Mustard to s.variableCents))
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            KindStat("Charges fixes", s.fixedCents, s.expenseCents, DustyBlue)
+            KindStat("Charges variables", s.variableCents, s.expenseCents, Mustard)
+        }
+    }
+}
+
+@Composable
+private fun KindStat(label: String, value: Long, total: Long, color: androidx.compose.ui.graphics.Color) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ColorDot(color)
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("${percent(value, total)} %", style = MaterialTheme.typography.titleLarge)
+        Text(formatMoney(value), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun CategoryShareCard(s: MonthSummary) {
+    val lines = s.expenseLines.filter { it.totalCents > 0 }.sortedByDescending { it.totalCents }
+    SectionCard(title = "Dépenses par catégorie (%)") {
+        if (lines.isEmpty()) {
+            EmptyState("Pas encore de dépenses ce mois-ci.")
+            return@SectionCard
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(contentAlignment = Alignment.Center) {
+                DonutChart(lines.map { it.colorArgb.toColor() to it.totalCents }, Modifier.size(140.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Total", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatMoney(s.expenseCents), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.width(18.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                lines.forEach { c ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CategoryIconDot(c.icon, c.colorArgb.toColor(), 16.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${percent(c.totalCents, s.expenseCents)} %", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubCategoryShareCard(s: MonthSummary) {
+    val subs = s.allSubLines.filter { it.second.spentCents > 0 }.sortedByDescending { it.second.spentCents }
+    if (subs.isEmpty()) return
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val visible = if (showAll) subs else subs.take(8)
+    SectionCard(
+        title = "Dépenses par sous-catégorie (%)",
+        action = if (subs.size > 8) {
+            { TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Réduire" else "Tout (${subs.size})") } }
+        } else null,
+    ) {
+        visible.forEach { (cat, sub) ->
+            PercentBarRow(
+                label = sub.name,
+                caption = cat.name,
+                color = cat.subColor(sub),
+                value = sub.spentCents,
+                total = s.expenseCents,
+            )
+        }
+    }
+}
