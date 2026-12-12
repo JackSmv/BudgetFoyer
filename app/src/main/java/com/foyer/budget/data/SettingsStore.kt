@@ -56,6 +56,11 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_INITIAL_UPLOAD, false)
         set(v) = prefs.edit { putBoolean(KEY_INITIAL_UPLOAD, v) }
 
+    /** Grouping levels chosen in Opérations, comma-separated (null: never chosen). Local to this phone. */
+    var operationsGrouping: String?
+        get() = prefs.getString("operations_grouping", null)
+        set(v) = prefs.edit { putString("operations_grouping", v) }
+
     var lastSyncAt: Long
         get() = prefs.getLong(KEY_LAST_SYNC_AT, 0)
         set(v) = prefs.edit { putLong(KEY_LAST_SYNC_AT, v) }

@@ -43,8 +43,6 @@
     <string name="budgets_help">Allocation : fixer le plafond d\'un intitulé (montant direct, ou prix unitaire × quantité). Modifier : saisir une opération préremplie avec le reste de l\'allocation. Tout envoyer : comptabiliser directement le reste de l\'allocation. « Reprendre » copie le plafond du mois précédent.</string>
     <string name="budgets_over_income">Budgets au-delà des revenus</string>
     <string name="budgets_subtitle">Plafonds mensuels par intitulé</string>
-    <string name="by_category">Par catégorie</string>
-    <string name="by_day">Par jour</string>
     <string name="by_month">Par mois</string>
     <string name="cancel">Annuler</string>
     <string name="categories">Catégories</string>
@@ -54,7 +52,6 @@
     <string name="charged_to_budget_of">Imputé sur le budget de : %1$s</string>
     <string name="choose_item">Choisir un intitulé</string>
     <string name="clear">Effacer</string>
-    <string name="collapse">Réduire</string>
     <string name="color_dot_help">Un point blanc signale une couleur déjà prise par une autre catégorie.</string>
     <string name="color_label">Couleur (synchronisée sur tous les téléphones)</string>
     <string name="color_used_by">Couleur déjà utilisée par : %1$s</string>
@@ -130,8 +127,6 @@
     <string name="full_summary_of">Bilan complet de %1$s</string>
     <string name="fund_analytics_help">Allocations : opérations sur l\'intitulé « %1$s » (déduites du solde du mois). Dépenses : opérations saisies sur cette épargne les mois où elle est budgétée (déduites de l\'épargne).</string>
     <string name="got_it">Compris</string>
-    <string name="group_by_category">Regrouper par catégorie</string>
-    <string name="group_caption">%1$d opération(s) · %2$d %%</string>
     <string name="help">Aide</string>
     <string name="hide_evolution">Masquer l\'évolution</string>
     <string name="hide_unallocated">Masquer les sous-catégories non allouées</string>
@@ -317,4 +312,29 @@
     <string name="variable">Variable</string>
     <string name="variable_expenses">Charges variables</string>
     <string name="variable_lower">variable</string>
+    <string name="charge_kind">Type de charge</string>
+    <string name="day">Jour</string>
+    <string name="group_chip">Par %1$s</string>
+    <string name="charge_kind_short">type</string>
+    <string name="category_short">catégorie</string>
+    <string name="day_short">jour</string>
+    <string name="group_kind_example">Charges fixes, charges variables, revenus</string>
+    <string name="group_category_example">Logement, alimentation, transport…</string>
+    <string name="group_day_example">Date de chaque opération</string>
+    <string name="grouping_title">Regrouper les opérations</string>
+    <string name="grouping_subtitle">Activez un ou plusieurs niveaux : ils s\'imbriquent dans l\'ordre indiqué par les numéros.</string>
+    <string name="preview">Aperçu</string>
+    <string name="preview_empty">Aucune opération à afficher.</string>
+    <string name="preview_more">+ %1$d autre(s) groupe(s) du même niveau (%2$s)</string>
+    <string name="group_by_default">Par défaut (par jour)</string>
+    <string name="show_operations">Afficher</string>
+    <string name="group_operations">%1$d opération(s)</string>
+    <string name="share_of_expenses">%1$d %% des dépenses</string>
+    <string name="share_of_income">%1$d %% des revenus</string>
+    <string name="share_of_group">%1$d %% de %2$s</string>
+    <string name="groups_hint">Touchez un groupe pour l\'ouvrir ou le fermer</string>
+    <string name="expand_all">Tout déplier</string>
+    <string name="collapse_all">Tout replier</string>
+    <string name="expand">Ouvrir</string>
+    <string name="collapse">Fermer</string>
 </resources>
