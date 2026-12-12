@@ -183,45 +183,6 @@ fun EditTransactionScreen(
                 )
             }
 
-            if (form.canBeDraft) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    InfoHint(
-                        stringResource(R.string.draft_help),
-                        title = stringResource(R.string.draft),
-                    )
-                    OutlinedButton(
-                        onClick = { viewModel.save(onDone, asDraft = true) },
-                        enabled = form.isValid,
-                        modifier = Modifier.weight(1f).height(52.dp),
-                    ) {
-                        Icon(Icons.Outlined.EditNote, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.draft), style = MaterialTheme.typography.titleSmall)
-                    }
-                    Button(
-                        onClick = { viewModel.save(onDone) },
-                        enabled = form.isValid,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.weight(1f).height(52.dp),
-                    ) {
-                        Icon(Icons.Outlined.TaskAlt, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.post), style = MaterialTheme.typography.titleSmall)
-                    }
-                }
-            } else {
-                Button(
-                    onClick = { viewModel.save(onDone) },
-                    enabled = form.isValid,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
-                ) { Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium) }
-            }
-
             SectionCard(title = stringResource(if (isExpense) R.string.expense_type_and_item else R.string.item)) {
                 val kind = if (!isExpense) CategoryKind.INCOME
                     else form.expenseKind ?: catalog.category(form.categoryId)?.kind ?: CategoryKind.FIXED
@@ -310,6 +271,44 @@ fun EditTransactionScreen(
                 }
             }
 
+            if (form.canBeDraft) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    InfoHint(
+                        stringResource(R.string.draft_help),
+                        title = stringResource(R.string.draft),
+                    )
+                    OutlinedButton(
+                        onClick = { viewModel.save(onDone, asDraft = true) },
+                        enabled = form.isValid,
+                        modifier = Modifier.weight(1f).height(52.dp),
+                    ) {
+                        Icon(Icons.Outlined.EditNote, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.draft), style = MaterialTheme.typography.titleSmall)
+                    }
+                    Button(
+                        onClick = { viewModel.save(onDone) },
+                        enabled = form.isValid,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.weight(1f).height(52.dp),
+                    ) {
+                        Icon(Icons.Outlined.TaskAlt, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.post), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = { viewModel.save(onDone) },
+                    enabled = form.isValid,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
+                ) { Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium) }
+            }
             if (!form.isNew) {
                 OutlinedButton(
                     onClick = { confirmDelete = true },
