@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.analytics
 
+import androidx.annotation.StringRes
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.foyer.budget.data.Aggregate
@@ -21,15 +24,19 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import java.time.YearMonth
 
-enum class Period(val label: String, val months: Int?) {
-    THREE("3 mois", 3), SIX("6 mois", 6), TWELVE("12 mois", 12), ALL("Tout", null)
+enum class Period(@StringRes val labelRes: Int, val months: Int?) {
+    THREE(R.string.period_3_months, 3), SIX(R.string.period_6_months, 6), TWELVE(R.string.period_12_months, 12), ALL(R.string.period_all, null);
+
+    val label: String get() = L10n.string(labelRes)
 }
 
 /** Analytics menus: expenses, income, or a savings fund (each fund is analysed separately). */
-enum class AnalyticsMode(val label: String, val type: TransactionType) {
-    EXPENSE("Dépenses", TransactionType.EXPENSE),
-    INCOME("Revenus", TransactionType.INCOME),
-    SAVINGS("Épargnes", TransactionType.EXPENSE),
+enum class AnalyticsMode(@StringRes val labelRes: Int, val type: TransactionType) {
+    EXPENSE(R.string.expenses, TransactionType.EXPENSE),
+    INCOME(R.string.income, TransactionType.INCOME),
+    SAVINGS(R.string.savings_plural, TransactionType.EXPENSE);
+
+    val label: String get() = L10n.string(labelRes)
 }
 
 data class Selection(
@@ -118,15 +125,15 @@ class AnalyticsViewModel(private val repo: BudgetRepository) : ViewModel() {
         val breakdown = when {
             sel.subCategoryId != null -> emptyList()
             sel.categoryId != null -> matching.groupBy { it.subCategoryId }.map { (subId, v) ->
-                BreakdownItem(cat.sub(subId)?.name ?: "Non précisé", cat.subColor(subId).toArgbLong(), v.sumOf { it.totalCents }, sel.categoryId, subId)
+                BreakdownItem(cat.sub(subId)?.name ?: L10n.string(R.string.unspecified), cat.subColor(subId).toArgbLong(), v.sumOf { it.totalCents }, sel.categoryId, subId)
             }.sortedByDescending { it.totalCents }
             else -> matching.groupBy { it.categoryId }.map { (catId, v) ->
                 val c = cat.category(catId)
-                BreakdownItem(c?.name ?: "Sans catégorie", c?.colorArgb, v.sumOf { it.totalCents }, catId, null)
+                BreakdownItem(c?.name ?: L10n.string(R.string.uncategorized), c?.colorArgb, v.sumOf { it.totalCents }, catId, null)
             }.sortedByDescending { it.totalCents }
         }
 
-        val typeLabel = if (sel.mode == AnalyticsMode.INCOME) "Tous les revenus" else "Toutes les dépenses"
+        val typeLabel = L10n.string(if (sel.mode == AnalyticsMode.INCOME) R.string.all_income else R.string.all_expenses)
         val title = cat.sub(sel.subCategoryId)?.name ?: cat.category(sel.categoryId)?.name ?: typeLabel
 
         return AnalyticsUiState(
@@ -143,14 +150,14 @@ class AnalyticsViewModel(private val repo: BudgetRepository) : ViewModel() {
     /** A savings fund: allocated and spent over the period, balance, and the fund's spending (per category). */
     private fun buildSavings(sel: Selection, cat: Catalog, sv: SavingsOverview): AnalyticsUiState {
         val fund = sv.line(sel.fundId) ?: sv.lines.firstOrNull()
-            ?: return AnalyticsUiState(selection = sel, catalog = cat, savings = sv, title = "Épargnes")
+            ?: return AnalyticsUiState(selection = sel, catalog = cat, savings = sv, title = L10n.string(R.string.savings_plural))
         val fundMonths = sv.monthsOf(fund.id)
         val months = periodMonths(sel.period, fundMonths.firstOrNull(), fundMonths.lastOrNull())
         val range = months.firstOrNull()?.let { it..months.last() }
         val spending = sv.spendingDetail.filter { it.fundId == fund.id && range != null && it.month.toYearMonth() in range }
         val breakdown = spending.groupBy { it.categoryId }.map { (catId, v) ->
             val c = cat.category(catId)
-            BreakdownItem(c?.name ?: "Sans catégorie", c?.colorArgb, v.sumOf { it.totalCents }, catId, null)
+            BreakdownItem(c?.name ?: L10n.string(R.string.uncategorized), c?.colorArgb, v.sumOf { it.totalCents }, catId, null)
         }.sortedByDescending { it.totalCents }
         return AnalyticsUiState(
             selection = sel.copy(fundId = fund.id),

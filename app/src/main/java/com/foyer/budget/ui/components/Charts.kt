@@ -1,5 +1,7 @@
 package com.foyer.budget.ui.components
 
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -150,7 +152,7 @@ fun PercentBarRow(
                 }
             }
             Text(
-                "${percent(value, total)} %",
+                stringResource(R.string.percent_value, percent(value, total)),
                 Modifier.width(48.dp),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
@@ -233,7 +235,7 @@ fun BarChart(
 ) {
     val n = labels.size
     if (n == 0) {
-        EmptyState("Pas encore de données.", modifier)
+        EmptyState(stringResource(R.string.no_data_yet), modifier)
         return
     }
     val measurer = rememberTextMeasurer()

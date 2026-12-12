@@ -1,5 +1,7 @@
 package com.foyer.budget.ui.components
 
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
@@ -27,7 +29,7 @@ fun InfoHint(text: String, modifier: Modifier = Modifier, title: String? = null)
     IconButton(onClick = { open = true }, modifier = modifier.size(32.dp)) {
         Icon(
             Icons.Outlined.Info,
-            contentDescription = "Aide",
+            contentDescription = stringResource(R.string.help),
             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
             modifier = Modifier.size(18.dp),
         )
@@ -38,7 +40,7 @@ fun InfoHint(text: String, modifier: Modifier = Modifier, title: String? = null)
             icon = { Icon(Icons.Outlined.Info, null) },
             title = title?.let { { Text(it) } },
             text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Compris") } },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.got_it)) } },
         )
     }
 }

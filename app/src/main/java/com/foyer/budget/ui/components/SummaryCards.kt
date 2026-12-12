@@ -1,5 +1,7 @@
 package com.foyer.budget.ui.components
 
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.data.SavingsOverview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,7 +53,7 @@ fun HeroSummaryCard(s: MonthSummary, modifier: Modifier = Modifier, savings: Sav
             .padding(22.dp),
     ) {
         Column {
-            Text("Solde du mois", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.month_balance), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
             Text(
                 formatMoney(s.balanceCents),
                 color = if (s.balanceCents >= 0) Color.White else Color(0xFFFFC9BC),
@@ -59,8 +61,8 @@ fun HeroSummaryCard(s: MonthSummary, modifier: Modifier = Modifier, savings: Sav
             )
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HeroStat("Revenus", s.incomeCents, Icons.Outlined.ArrowDownward, Modifier.weight(1f))
-                HeroStat("Dépenses", s.expenseCents, Icons.Outlined.ArrowUpward, Modifier.weight(1f))
+                HeroStat(stringResource(R.string.income), s.incomeCents, Icons.Outlined.ArrowDownward, Modifier.weight(1f))
+                HeroStat(stringResource(R.string.expenses), s.expenseCents, Icons.Outlined.ArrowUpward, Modifier.weight(1f))
             }
             if (s.preConsumedCents > 0) {
                 Spacer(Modifier.height(12.dp))
@@ -75,12 +77,12 @@ fun HeroSummaryCard(s: MonthSummary, modifier: Modifier = Modifier, savings: Sav
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.HourglassBottom, null, tint = Mustard, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Déjà consommé avant le mois", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.already_consumed_before_month), color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         Text("−" + formatMoney(s.preConsumedCents), color = Mustard, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(4.dp))
                     Row {
-                        Text("Revenus nets disponibles", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.net_available_income), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         Text(formatMoney(s.netAvailableCents), color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -114,12 +116,12 @@ private fun HeroStat(label: String, cents: Long, icon: ImageVector, modifier: Mo
 @Composable
 fun BudgetOverviewCard(s: MonthSummary, onOpen: (() -> Unit)? = null) {
     SectionCard(
-        title = "Budgets du mois",
-        action = onOpen?.let { { TextButton(onClick = it) { Text("Gérer") } } },
+        title = stringResource(R.string.month_budgets),
+        action = onOpen?.let { { TextButton(onClick = it) { Text(stringResource(R.string.manage)) } } },
     ) {
         if (s.totalBudgetCents == 0L) {
             Text(
-                "Aucun budget défini pour ce mois. Fixez un plafond par intitulé, ou reprenez ceux du mois précédent en un clic.",
+                stringResource(R.string.no_budget_this_month),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -134,15 +136,15 @@ fun BudgetOverviewCard(s: MonthSummary, onOpen: (() -> Unit)? = null) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
-            Text("${percent(s.budgetedSpentCents, s.totalBudgetCents)} %", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.percent_value, percent(s.budgetedSpentCents, s.totalBudgetCents)), fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
         ProgressTrack(ratio, budgetUsageColor(s.budgetedSpentCents, s.totalBudgetCents), height = 10.dp)
         Spacer(Modifier.height(12.dp))
-        AmountLine("Revenus nets disponibles", s.netAvailableCents)
-        AmountLine("Total budgété", s.totalBudgetCents)
+        AmountLine(stringResource(R.string.net_available_income), s.netAvailableCents)
+        AmountLine(stringResource(R.string.total_budgeted), s.totalBudgetCents)
         AmountLine(
-            if (s.leftToBudgetCents >= 0) "Reste à affecter" else "Budgets au-delà des revenus",
+            stringResource(if (s.leftToBudgetCents >= 0) R.string.left_to_allocate else R.string.budgets_over_income),
             s.leftToBudgetCents,
             color = if (s.leftToBudgetCents >= 0) Positive else Negative,
             bold = true,

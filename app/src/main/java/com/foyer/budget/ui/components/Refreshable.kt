@@ -1,5 +1,7 @@
 package com.foyer.budget.ui.components
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
 import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,10 +37,10 @@ fun Refreshable(content: @Composable () -> Unit) {
                 val repo = (context.applicationContext as BudgetApplication).repository
                 val message = when (val r = repo.sync.sync()) {
                     is SyncResult.Success ->
-                        if (r.sent == 0 && r.received == 0) "Données à jour"
-                        else "Mis à jour : ${r.sent} envoyé(s), ${r.received} reçu(s)"
-                    is SyncResult.Failure -> "Échec de la mise à jour : ${r.message}"
-                    SyncResult.NotConfigured -> "Données à jour (synchronisation non configurée)"
+                        if (r.sent == 0 && r.received == 0) L10n.string(R.string.data_up_to_date)
+                        else L10n.string(R.string.refresh_done, r.sent, r.received)
+                    is SyncResult.Failure -> L10n.string(R.string.refresh_failed, r.message)
+                    SyncResult.NotConfigured -> L10n.string(R.string.data_up_to_date_no_sync)
                 }
                 refreshing = false
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()

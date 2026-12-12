@@ -1,5 +1,8 @@
 package com.foyer.budget.ui
 
+import androidx.annotation.StringRes
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
@@ -43,12 +46,12 @@ import com.foyer.budget.ui.theme.DustyBlueDeep
 import com.foyer.budget.ui.transactions.EditTransactionScreen
 import com.foyer.budget.ui.transactions.TransactionsScreen
 
-private enum class TopLevel(val route: String, val label: String, val icon: ImageVector) {
-    Dashboard("dashboard", "Accueil", Icons.Outlined.Home),
-    Transactions("transactions", "Opérations", Icons.AutoMirrored.Outlined.ReceiptLong),
-    Budgets("budgets", "Budgets", Icons.Outlined.Savings),
-    History("history", "Vue globale", Icons.Outlined.CalendarViewMonth),
-    Analytics("analytics", "Analyses", Icons.Outlined.Insights),
+private enum class TopLevel(val route: String, @StringRes val labelRes: Int, val icon: ImageVector) {
+    Dashboard("dashboard", R.string.nav_home, Icons.Outlined.Home),
+    Transactions("transactions", R.string.nav_transactions, Icons.AutoMirrored.Outlined.ReceiptLong),
+    Budgets("budgets", R.string.nav_budgets, Icons.Outlined.Savings),
+    History("history", R.string.nav_overview, Icons.Outlined.CalendarViewMonth),
+    Analytics("analytics", R.string.nav_analytics, Icons.Outlined.Insights),
 }
 
 private object Routes {
@@ -86,7 +89,7 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
                             selected = currentRoute == dest.route,
                             onClick = { goTo(dest) },
                             icon = { Icon(dest.icon, contentDescription = null) },
-                            label = { Text(dest.label, maxLines = 1) },
+                            label = { Text(stringResource(dest.labelRes), maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
                                 indicatorColor = MaterialTheme.colorScheme.secondary,
                                 selectedIconColor = DustyBlueDeep,
@@ -104,7 +107,7 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
                     containerColor = MaterialTheme.colorScheme.secondary,
                     contentColor = DustyBlueDeep,
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Ajouter une opération")
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_transaction))
                 }
             }
         },

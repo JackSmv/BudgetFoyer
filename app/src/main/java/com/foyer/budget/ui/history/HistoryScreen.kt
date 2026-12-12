@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.history
 
+import androidx.annotation.StringRes
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.chartLinkTarget
 import com.foyer.budget.ui.components.LinkedChartArea
 import com.foyer.budget.ui.components.SavingsCumulCard
@@ -56,7 +59,7 @@ import com.foyer.budget.ui.theme.DustyBlueDeep
 import com.foyer.budget.ui.theme.Mustard
 import java.time.YearMonth
 
-private enum class HistoryMode(val label: String) { ALL("Tous les mois"), MONTH("Par mois") }
+private enum class HistoryMode(@StringRes val labelRes: Int) { ALL(R.string.all_months), MONTH(R.string.by_month) }
 
 @Composable
 fun HistoryScreen(
@@ -75,8 +78,8 @@ fun HistoryScreen(
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
-            "Vue globale",
-            if (mode == HistoryMode.ALL) "Flux de tous les mois" else "Bilan complet de ${month.label()}",
+            stringResource(R.string.nav_overview),
+            if (mode == HistoryMode.ALL) stringResource(R.string.flow_all_months) else stringResource(R.string.full_summary_of, month.label()),
         )
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             HistoryMode.entries.forEachIndexed { i, m ->
@@ -88,7 +91,7 @@ fun HistoryScreen(
                         activeContainerColor = MaterialTheme.colorScheme.secondary,
                         activeContentColor = DustyBlueDeep,
                     ),
-                ) { Text(m.label) }
+                ) { Text(stringResource(m.labelRes)) }
             }
         }
         if (mode == HistoryMode.MONTH) {
@@ -100,15 +103,15 @@ fun HistoryScreen(
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (months.isEmpty()) {
-                item { EmptyState("Aucune opération enregistrée pour l'instant.") }
+                item { EmptyState(stringResource(R.string.no_transaction_recorded)) }
                 return@LazyColumn
             }
             item {
-                SectionCard(title = "Flux mensuels") {
+                SectionCard(title = stringResource(R.string.monthly_flows)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        LegendItem(DustyBlue, "Revenus")
-                        LegendItem(Mustard, "Dépenses")
-                        LegendItem(DustyBlueDeep, "Solde")
+                        LegendItem(DustyBlue, stringResource(R.string.income))
+                        LegendItem(Mustard, stringResource(R.string.expenses))
+                        LegendItem(DustyBlueDeep, stringResource(R.string.balance))
                     }
                     Spacer(Modifier.height(12.dp))
                     LinkedChartArea { link ->
@@ -128,13 +131,13 @@ fun HistoryScreen(
                     if (sel != null) {
                         Spacer(Modifier.height(12.dp))
                         Text(sel.month.label(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.chartLinkTarget(link, selIndex ?: -1))
-                        AmountLine("Revenus", sel.incomeCents)
-                        AmountLine("Dépenses", sel.expenseCents)
-                        if (sel.preConsumedCents > 0) AmountLine("dont déjà consommé", sel.preConsumedCents, PreConsumedColor)
-                        AmountLine("Solde", sel.balanceCents, balanceColor(sel.balanceCents), bold = true)
+                        AmountLine(stringResource(R.string.income), sel.incomeCents)
+                        AmountLine(stringResource(R.string.expenses), sel.expenseCents)
+                        if (sel.preConsumedCents > 0) AmountLine(stringResource(R.string.of_which_already_consumed), sel.preConsumedCents, PreConsumedColor)
+                        AmountLine(stringResource(R.string.balance), sel.balanceCents, balanceColor(sel.balanceCents), bold = true)
                         Spacer(Modifier.height(8.dp))
                         FilledTonalButton(onClick = { openMonth(sel.month) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Voir la vue globale de ce mois")
+                            Text(stringResource(R.string.see_month_overview))
                         }
                     }
                     }
@@ -144,21 +147,21 @@ fun HistoryScreen(
                 val withData = months.filter { it.incomeCents != 0L || it.expenseCents != 0L }
                 val income = months.sumOf { it.incomeCents }
                 val expense = months.sumOf { it.expenseCents }
-                SectionCard(title = "Cumul") {
-                    AmountLine("Revenus totaux", income)
-                    AmountLine("Dépenses totales", expense)
-                    AmountLine("Solde cumulé", income - expense, balanceColor(income - expense), bold = true)
+                SectionCard(title = stringResource(R.string.cumulative)) {
+                    AmountLine(stringResource(R.string.total_income), income)
+                    AmountLine(stringResource(R.string.total_expenses), expense)
+                    AmountLine(stringResource(R.string.cumulative_balance), income - expense, balanceColor(income - expense), bold = true)
                     if (withData.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
-                        AmountLine("Dépense moyenne / mois", expense / withData.size)
-                        AmountLine("Solde moyen / mois", (income - expense) / withData.size)
+                        AmountLine(stringResource(R.string.average_expense_month), expense / withData.size)
+                        AmountLine(stringResource(R.string.average_balance_month), (income - expense) / withData.size)
                     }
                 }
             }
             item { SavingsCumulCard(savings) }
             item {
                 Text(
-                    "Détail par mois",
+                    stringResource(R.string.detail_by_month),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 4.dp),
@@ -184,19 +187,19 @@ private fun MonthCard(row: MonthRow, onClick: () -> Unit) {
                 Text(row.month.label(), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Small("Revenus", formatMoney(row.incomeCents))
-                    Small("Dépenses", formatMoney(row.expenseCents))
+                    Small(stringResource(R.string.income), formatMoney(row.incomeCents))
+                    Small(stringResource(R.string.expenses), formatMoney(row.expenseCents))
                 }
                 if (row.preConsumedCents > 0) {
                     Text(
-                        "dont déjà consommé ${formatMoney(row.preConsumedCents)}",
+                        stringResource(R.string.of_which_already_consumed_amount, formatMoney(row.preConsumedCents)),
                         style = MaterialTheme.typography.labelSmall,
                         color = PreConsumedColor,
                     )
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("Solde", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.balance), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(formatMoney(row.balanceCents), color = balanceColor(row.balanceCents), fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(4.dp))

@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.components
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +66,7 @@ val LocalOpenSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 @Composable
 fun SettingsAction() {
     val open = LocalOpenSettings.current ?: return
-    IconButton(onClick = open) { Icon(Icons.Outlined.Settings, "Réglages") }
+    IconButton(onClick = open) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
 }
 
 /** Large screen title with actions on the right (and the Settings button). */
@@ -139,7 +142,7 @@ fun MonthSelector(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = { onChange(month.minusMonths(1)) }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_month), tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
         Text(
             month.label(),
@@ -149,7 +152,7 @@ fun MonthSelector(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         IconButton(onClick = { onChange(month.plusMonths(1)) }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_month), tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
 }
@@ -191,7 +194,7 @@ fun Tag(text: String, container: Color = MaterialTheme.colorScheme.secondaryCont
     )
 }
 
-private val draftDateFormat = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.FRANCE)
+private val draftDateFormat get() = java.time.format.DateTimeFormatter.ofPattern(L10n.string(R.string.fmt_short_date), L10n.locale)
 
 @Composable
 fun TransactionRow(item: TransactionDetails, onClick: () -> Unit) {
@@ -215,11 +218,11 @@ fun TransactionRow(item: TransactionDetails, onClick: () -> Unit) {
             Text(item.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ConflictTag(t.conflictCount)
-                if (t.draft) Tag("Brouillon", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-                if (shifted) Tag(if (isIncome) "Anticipé" else "Déjà consommé")
+                if (t.draft) Tag(stringResource(R.string.draft), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                if (shifted) Tag(stringResource(if (isIncome) R.string.tag_early else R.string.already_consumed))
                 // Spending from budgeted savings (outside the month balance) / allocation to savings.
-                if (item.fromSavingsBudget) Tag("Dépense d'épargne", SavingsColor.copy(alpha = 0.14f), SavingsColor)
-                else if (item.subIsSavings) Tag("→ Épargne", SavingsColor.copy(alpha = 0.14f), SavingsColor)
+                if (item.fromSavingsBudget) Tag(stringResource(R.string.tag_savings_spending), SavingsColor.copy(alpha = 0.14f), SavingsColor)
+                else if (item.subIsSavings) Tag(stringResource(R.string.tag_to_savings), SavingsColor.copy(alpha = 0.14f), SavingsColor)
                 if (subtitle.isNotEmpty()) {
                     Text(
                         subtitle,

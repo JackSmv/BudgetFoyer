@@ -45,9 +45,9 @@ function doPost(e) {
   try {
     req = JSON.parse(e.postData.contents);
   } catch (err) {
-    return json_({ ok: false, error: 'Requête illisible' });
+    return json_({ ok: false, error: 'Unreadable request' });
   }
-  if (req.key !== SECRET) return json_({ ok: false, error: 'Clé secrète invalide' });
+  if (req.key !== SECRET) return json_({ ok: false, error: 'Invalid secret key' });
 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);

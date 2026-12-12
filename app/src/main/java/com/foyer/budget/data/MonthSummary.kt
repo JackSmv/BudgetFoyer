@@ -1,5 +1,7 @@
 package com.foyer.budget.data
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
 import java.time.YearMonth
 
 /** All categories and sub-categories, with a few convenient accessors. */
@@ -120,13 +122,13 @@ fun buildMonthSummary(
             val subs = catalog.subsOf(c.id).map { s ->
                 SubLine(s, s.name, bySub[s.id] ?: 0, budgetBySub[s.id], budgetRows[s.id])
             }.toMutableList()
-            byCategoryOnly[c.id]?.let { subs += SubLine(null, "Non précisé", it, null) }
+            byCategoryOnly[c.id]?.let { subs += SubLine(null, L10n.string(R.string.unspecified), it, null) }
             CategoryLine(c, c.name, c.colorArgb, c.kind, subs)
         }
         return if (uncategorized > 0) {
             lines + CategoryLine(
-                null, "Sans catégorie", null, kinds.last(),
-                listOf(SubLine(null, "Sans catégorie", uncategorized, null)),
+                null, L10n.string(R.string.uncategorized), null, kinds.last(),
+                listOf(SubLine(null, L10n.string(R.string.uncategorized), uncategorized, null)),
             )
         } else lines
     }

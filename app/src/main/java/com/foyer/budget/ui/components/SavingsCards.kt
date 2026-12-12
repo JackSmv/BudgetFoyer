@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.components
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +43,7 @@ val SavingsColor = Color(0xFF3F8F6B)
 private val SavingsLight = Color(0xFFBFE8D2)
 
 @Composable
-fun SavingsTag() = Tag("Épargne", SavingsColor.copy(alpha = 0.14f), SavingsColor)
+fun SavingsTag() = Tag(stringResource(R.string.savings), SavingsColor.copy(alpha = 0.14f), SavingsColor)
 
 private fun SavingsLine.color() = subCategoryColor(category?.colorArgb, index)
 
@@ -66,7 +69,7 @@ fun HeroSavingsBlock(savings: SavingsOverview, month: YearMonth) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Savings, null, tint = SavingsLight, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Soldes des épargnes", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.savings_balances), color = Color.White, style = MaterialTheme.typography.labelLarge)
         }
         savings.lines.forEach { l ->
             val balance = savings.balance(l.id, month)
@@ -118,28 +121,23 @@ private fun FundFlows(allocated: Long, spent: Long, allocatedLabel: String, spen
     }
 }
 
-private const val NO_SAVINGS_HINT =
-    "Aucun intitulé n'est marqué comme épargne. Cochez « C'est une épargne » dans Réglages › sous-catégorie."
+private val NO_SAVINGS_HINT get() = L10n.string(R.string.no_savings_hint)
 
-private const val SAVINGS_RULE =
-    "Une épargne budgétée est allouée dès le début du mois : son budget est déduit du solde du mois et devient " +
-        "le montant alloué à l'épargne. Les dépenses saisies sur cette épargne sont déduites " +
-        "de l'épargne seulement. Sans budget, une opération sur l'intitulé d'épargne vaut allocation. " +
-        "Chaque épargne a son propre solde."
+private val SAVINGS_RULE get() = L10n.string(R.string.savings_rule)
 
 /** Month-by-month evolution of a fund: allocated, spent and balance line. */
 @Composable
 fun FundChart(savings: SavingsOverview, l: SavingsLine, months: List<YearMonth> = savings.monthsOf(l.id)) {
     if (months.isEmpty()) {
-        Text("Aucune opération pour cette épargne.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.no_transaction_for_savings), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     var selected by remember(l.id, months.size) { mutableStateOf<Int?>(null) }
     val balances = months.map { savings.balance(l.id, it) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        LegendItem(SavingsColor, "Alloué")
-        LegendItem(SavingsSpentColor, "Dépensé")
-        LegendItem(MaterialTheme.colorScheme.primary, "Solde")
+        LegendItem(SavingsColor, stringResource(R.string.allocated))
+        LegendItem(SavingsSpentColor, stringResource(R.string.spent))
+        LegendItem(MaterialTheme.colorScheme.primary, stringResource(R.string.balance))
     }
     Spacer(Modifier.height(8.dp))
     LinkedChartArea { link ->
@@ -158,8 +156,10 @@ fun FundChart(savings: SavingsOverview, l: SavingsLine, months: List<YearMonth> 
     )
     selected?.let { i ->
         Text(
-            "${months[i].label()} : +${formatMoney(savings.allocatedIn(l.id, months[i]))} / " +
-                "−${formatMoney(savings.spentIn(l.id, months[i]))} · solde ${formatMoney(balances[i])}",
+            stringResource(
+                R.string.savings_month_detail, months[i].label(), formatMoney(savings.allocatedIn(l.id, months[i])),
+                formatMoney(savings.spentIn(l.id, months[i])), formatMoney(balances[i]),
+            ),
             style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp).chartLinkTarget(link, i),
         )
     }
@@ -169,7 +169,7 @@ fun FundChart(savings: SavingsOverview, l: SavingsLine, months: List<YearMonth> 
 /** Overview › All months: each fund with its balance, cumulative allocations and spending. */
 @Composable
 fun SavingsCumulCard(savings: SavingsOverview) {
-    SectionCard(title = "Cumul des épargnes", info = SAVINGS_RULE) {
+    SectionCard(title = stringResource(R.string.savings_cumulative), info = SAVINGS_RULE) {
         if (!savings.isEnabled) {
             Text(NO_SAVINGS_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SectionCard
@@ -177,13 +177,13 @@ fun SavingsCumulCard(savings: SavingsOverview) {
         var chartFund by remember { mutableStateOf<Long?>(null) }
         savings.lines.forEachIndexed { i, l ->
             if (i > 0) HorizontalDivider(Modifier.padding(top = 6.dp))
-            FundHeader(l, savings.balance(l.id), "solde")
-            FundFlows(savings.totalAllocated(l.id), savings.totalSpent(l.id), "Total alloué", "Total dépensé")
+            FundHeader(l, savings.balance(l.id), stringResource(R.string.balance_lower))
+            FundFlows(savings.totalAllocated(l.id), savings.totalSpent(l.id), stringResource(R.string.total_allocated), stringResource(R.string.total_spent))
             val open = chartFund == l.id
             androidx.compose.material3.TextButton(
                 onClick = { chartFund = if (open) null else l.id },
                 modifier = Modifier.padding(start = 30.dp),
-            ) { Text(if (open) "Masquer l'évolution" else "Voir l'évolution mois par mois") }
+            ) { Text(stringResource(if (open) R.string.hide_evolution else R.string.show_evolution)) }
             if (open) FundChart(savings, l)
         }
     }
@@ -192,15 +192,15 @@ fun SavingsCumulCard(savings: SavingsOverview) {
 /** Overview › By month: for each fund, allocated and spent this month, and balance at month end. */
 @Composable
 fun SavingsMonthCard(savings: SavingsOverview, month: YearMonth) {
-    SectionCard(title = "Épargnes", info = SAVINGS_RULE) {
+    SectionCard(title = stringResource(R.string.savings_plural), info = SAVINGS_RULE) {
         if (!savings.isEnabled) {
             Text(NO_SAVINGS_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SectionCard
         }
         savings.lines.forEachIndexed { i, l ->
             if (i > 0) HorizontalDivider(Modifier.padding(top = 6.dp))
-            FundHeader(l, savings.balance(l.id, month), "solde à fin ${month.shortLabel()}")
-            FundFlows(savings.allocatedIn(l.id, month), savings.spentIn(l.id, month), "Alloué ce mois", "Dépensé ce mois")
+            FundHeader(l, savings.balance(l.id, month), stringResource(R.string.balance_end_of, month.shortLabel()))
+            FundFlows(savings.allocatedIn(l.id, month), savings.spentIn(l.id, month), stringResource(R.string.allocated_this_month), stringResource(R.string.spent_this_month))
         }
     }
 }

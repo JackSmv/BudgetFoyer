@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.analytics
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.InfoHint
 import com.foyer.budget.ui.components.percent
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,7 +74,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
     var selectedIndex by remember(state.months.size, sel) { mutableStateOf<Int?>(null) }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Analyses", "Évolution des dépenses, revenus et épargnes")
+        ScreenHeader(stringResource(R.string.nav_analytics), stringResource(R.string.analytics_subtitle))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -88,24 +91,24 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
             }
             item {
                 val categories = state.categories
-                val catOptions = listOf<Pair<Long?, String>>(null to "Toutes") + categories.map {
-                    it.id to (if (it.kind == CategoryKind.INCOME) it.name else "${it.name} · ${if (it.kind == CategoryKind.FIXED) "fixe" else "variable"}")
+                val catOptions = listOf<Pair<Long?, String>>(null to stringResource(R.string.filter_all)) + categories.map {
+                    it.id to (if (it.kind == CategoryKind.INCOME) it.name else "${it.name} · ${L10n.string(if (it.kind == CategoryKind.FIXED) R.string.fixed_lower else R.string.variable_lower)}")
                 }
-                val subOptions = listOf<Pair<Long?, String>>(null to "Toutes") +
+                val subOptions = listOf<Pair<Long?, String>>(null to stringResource(R.string.filter_all)) +
                     (sel.categoryId?.let(state.catalog::subsOf).orEmpty().map { it.id to it.name })
                 if (savingsMode) {
                     if (state.savings.isEnabled) {
                         SelectorField(
-                            "Épargne", sel.fundId, state.savings.lines.map { it.id to it.sub.name }, viewModel::setFund,
+                            stringResource(R.string.savings), sel.fundId, state.savings.lines.map { it.id to it.sub.name }, viewModel::setFund,
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                         )
                     }
                     return@item
                 }
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SelectorField("Catégorie", sel.categoryId, catOptions, viewModel::setCategory, Modifier.weight(1f))
+                    SelectorField(stringResource(R.string.category), sel.categoryId, catOptions, viewModel::setCategory, Modifier.weight(1f))
                     if (sel.categoryId != null) {
-                        SelectorField("Sous-catégorie", sel.subCategoryId, subOptions, viewModel::setSub, Modifier.weight(1f))
+                        SelectorField(stringResource(R.string.subcategory), sel.subCategoryId, subOptions, viewModel::setSub, Modifier.weight(1f))
                     }
                 }
             }
@@ -130,37 +133,36 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                         val fund = state.fund
                         if (fund == null) {
                             Text(
-                                "Aucun intitulé n'est marqué comme épargne. Cochez « C'est une épargne » dans Réglages › sous-catégorie.",
+                                stringResource(R.string.no_savings_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             return@SectionCard
                         }
                         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Stat("Solde actuel", formatMoney(state.savings.balance(fund.id)))
-                            Stat("Alloué (période)", formatMoney(state.fundAllocatedCents))
-                            Stat("Dépensé (période)", formatMoney(state.fundSpentCents))
+                            Stat(stringResource(R.string.current_balance), formatMoney(state.savings.balance(fund.id)))
+                            Stat(stringResource(R.string.allocated_period), formatMoney(state.fundAllocatedCents))
+                            Stat(stringResource(R.string.spent_period), formatMoney(state.fundSpentCents))
                         }
                         Spacer(Modifier.height(14.dp))
                         FundChart(state.savings, fund, state.months)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             InfoHint(
-                                "Allocations : opérations sur l'intitulé « ${fund.sub.name} » (déduites du solde du mois). " +
-                                    "Dépenses : opérations saisies sur cette épargne les mois où elle est budgétée (déduites de l'épargne).",
+                                stringResource(R.string.fund_analytics_help, fund.sub.name),
                                 title = fund.sub.name,
                             )
                         }
                         return@SectionCard
                     }
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Stat("Total", formatMoney(state.totalCents))
-                        Stat("Moyenne / mois", formatMoney(state.averageCents))
-                        state.maxIndex?.takeIf { state.values[it] > 0 }?.let { Stat("Mois max", state.months[it].shortLabel()) }
+                        Stat(stringResource(R.string.total), formatMoney(state.totalCents))
+                        Stat(stringResource(R.string.average_month), formatMoney(state.averageCents))
+                        state.maxIndex?.takeIf { state.values[it] > 0 }?.let { Stat(stringResource(R.string.max_month), state.months[it].shortLabel()) }
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         LegendItem(barColor, sel.mode.label)
-                        LegendItem(DustyBlueDeep, "Moyenne", dashed = true)
+                        LegendItem(DustyBlueDeep, stringResource(R.string.average), dashed = true)
                     }
                     Spacer(Modifier.height(8.dp))
                     LinkedChartArea { link ->
@@ -175,7 +177,7 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                         )
                         selectedIndex?.let { i ->
                             Text(
-                                "${state.months[i].label()} : ${formatMoney(state.values[i])}",
+                                stringResource(R.string.month_value, state.months[i].label(), formatMoney(state.values[i])),
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.padding(top = 10.dp).chartLinkTarget(link, i),
                             )
@@ -187,15 +189,14 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                 item {
                     SectionCard(
                         title = when {
-                            savingsMode -> "Dépenses de cette épargne"
-                            sel.categoryId == null -> "Répartition par catégorie"
-                            else -> "Répartition par sous-catégorie"
+                            savingsMode -> stringResource(R.string.savings_spending_title)
+                            sel.categoryId == null -> stringResource(R.string.split_by_category)
+                            else -> stringResource(R.string.split_by_subcategory)
                         },
-                        info = if (savingsMode) "Touchez l'anneau pour repérer une dépense."
-                            else "Touchez l'anneau pour repérer une ligne, une ligne pour voir son évolution.",
+                        info = stringResource(if (savingsMode) R.string.donut_help_savings else R.string.donut_help),
                     ) {
                         if (state.breakdown.isEmpty()) {
-                            EmptyState(if (savingsMode) "Aucune dépense sur cette épargne sur la période." else "Aucune donnée sur la période.")
+                            EmptyState(stringResource(if (savingsMode) R.string.no_savings_spending_period else R.string.no_data_period))
                             return@SectionCard
                         }
                         var slice by remember(state.breakdown) { mutableStateOf<Int?>(null) }
@@ -208,11 +209,11 @@ fun AnalyticsScreen(viewModel: AnalyticsViewModel = viewModel(factory = AppViewM
                                 val picked = slice?.let(state.breakdown::getOrNull)
                                 Column(Modifier.width(90.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        picked?.name ?: "Sur la période", style = MaterialTheme.typography.labelSmall,
+                                        picked?.name ?: stringResource(R.string.over_the_period), style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        picked?.let { "${percent(it.totalCents, state.breakdownTotal)} %" } ?: formatMoney(state.breakdownTotal),
+                                        picked?.let { stringResource(R.string.percent_value, percent(it.totalCents, state.breakdownTotal)) } ?: formatMoney(state.breakdownTotal),
                                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                                     )
                                 }

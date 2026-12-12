@@ -1,5 +1,7 @@
 package com.foyer.budget.sync
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
 import androidx.room.withTransaction
 import com.foyer.budget.data.AppDatabase
 import com.foyer.budget.data.Budget
@@ -97,7 +99,7 @@ class SyncEngine(
                     .put("changes", changes)
                 val response = api.exchange(config.scriptUrl, request)
                 if (!response.optBoolean("ok")) {
-                    throw SyncException(response.optString("error").ifBlank { "Erreur inconnue du serveur" })
+                    throw SyncException(serverError(response.optString("error")))
                 }
 
                 // Sent successfully: only remove entries that were not modified in the meantime.
@@ -360,6 +362,14 @@ class SyncEngine(
     }
 
     companion object {
+        /** Known script errors (old French or new English wording) shown in the app language. */
+        fun serverError(error: String): String = when (error) {
+            "", "Unknown server error" -> L10n.string(R.string.sync_unknown_server_error)
+            "Clé secrète invalide", "Invalid secret key" -> L10n.string(R.string.sync_bad_key)
+            "Requête illisible", "Unreadable request" -> L10n.string(R.string.sync_bad_request)
+            else -> error
+        }
+
         fun splitBudgetUid(uid: String): Pair<String, String>? {
             val i = uid.lastIndexOf('_')
             return if (i <= 0 || i == uid.length - 1) null else uid.substring(0, i) to uid.substring(i + 1)

@@ -1,5 +1,8 @@
 package com.foyer.budget.ui.settings
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.InfoHint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,7 +55,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val syncTimeFormat = DateTimeFormatter.ofPattern("d MMM à HH:mm", Locale.FRANCE)
+private val syncTimeFormat get() = DateTimeFormatter.ofPattern(L10n.string(R.string.fmt_sync_time), L10n.locale)
 
 /** Shared sync settings (Google Sheets) and device identity. */
 @Composable
@@ -67,27 +70,26 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
     val report: (SyncResult) -> Unit = { r ->
         onMessage(
             when (r) {
-                is SyncResult.Success -> "Synchronisé : ${r.sent} envoyé(s), ${r.received} reçu(s)"
-                is SyncResult.Failure -> "Échec : ${r.message}"
-                SyncResult.NotConfigured -> "Synchronisation non configurée"
+                is SyncResult.Success -> L10n.string(R.string.synced_result, r.sent, r.received)
+                is SyncResult.Failure -> L10n.string(R.string.failure_message, r.message)
+                SyncResult.NotConfigured -> L10n.string(R.string.sync_not_configured)
             }
         )
     }
 
     SectionCard(
-        title = "Synchronisation Google Sheets",
-        info = "Les saisies fonctionnent hors ligne : elles sont envoyées automatiquement dès qu'internet revient. " +
-            "Chaque modification est enregistrée dans la feuille avec le nom de l'appareil qui l'a faite (onglet « journal »).",
+        title = stringResource(R.string.sync_title),
+        info = stringResource(R.string.sync_help),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val (icon, color, text) = when {
-                !config.isConfigured -> Triple(Icons.Outlined.CloudOff, MaterialTheme.colorScheme.onSurfaceVariant, "Non configurée : les données restent sur ce téléphone.")
-                status.running -> Triple(Icons.Outlined.CloudSync, MaterialTheme.colorScheme.primary, "Synchronisation en cours…")
-                status.offline && pending > 0 -> Triple(Icons.Outlined.CloudOff, MustardDeep, "Hors ligne : $pending modification(s) en attente")
-                status.offline -> Triple(Icons.Outlined.CloudOff, MustardDeep, "Hors ligne")
+                !config.isConfigured -> Triple(Icons.Outlined.CloudOff, MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.sync_state_not_configured))
+                status.running -> Triple(Icons.Outlined.CloudSync, MaterialTheme.colorScheme.primary, stringResource(R.string.sync_state_running))
+                status.offline && pending > 0 -> Triple(Icons.Outlined.CloudOff, MustardDeep, stringResource(R.string.sync_state_offline_pending, pending))
+                status.offline -> Triple(Icons.Outlined.CloudOff, MustardDeep, stringResource(R.string.sync_offline))
                 status.lastError != null -> Triple(Icons.Outlined.ErrorOutline, Negative, status.lastError!!)
-                pending > 0 -> Triple(Icons.Outlined.CloudSync, MaterialTheme.colorScheme.primary, "$pending modification(s) en attente d'envoi")
-                else -> Triple(Icons.Outlined.CloudDone, Positive, "À jour")
+                pending > 0 -> Triple(Icons.Outlined.CloudSync, MaterialTheme.colorScheme.primary, stringResource(R.string.sync_state_pending, pending))
+                else -> Triple(Icons.Outlined.CloudDone, Positive, stringResource(R.string.sync_state_up_to_date))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (status.running) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
@@ -98,14 +100,14 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
                     if (config.isConfigured) {
                         val last = if (status.lastSyncAt > 0) {
                             Instant.ofEpochMilli(status.lastSyncAt).atZone(ZoneId.systemDefault()).format(syncTimeFormat)
-                        } else "jamais"
+                        } else stringResource(R.string.never)
                         val extra = when {
-                            status.offline && pending > 0 -> " · envoi automatique au retour d'internet"
-                            pending > 0 && status.lastError != null -> " · $pending en attente"
+                            status.offline && pending > 0 -> stringResource(R.string.sync_auto_when_online)
+                            pending > 0 && status.lastError != null -> stringResource(R.string.sync_n_pending, pending)
                             else -> ""
                         }
                         Text(
-                            "Dernière synchronisation : $last$extra",
+                            stringResource(R.string.last_sync, last, extra),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -117,15 +119,15 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
                 Icon(Icons.Outlined.PhoneAndroid, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Cet appareil", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.this_device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(deviceName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
-                IconButton(onClick = { editDevice = true }) { Icon(Icons.Outlined.Edit, "Renommer l'appareil") }
+                IconButton(onClick = { editDevice = true }) { Icon(Icons.Outlined.Edit, stringResource(R.string.rename_device)) }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { editConfig = true }, modifier = Modifier.weight(1f)) {
-                    Text(if (config.isConfigured) "Configurer" else "Connecter une feuille")
+                    Text(stringResource(if (config.isConfigured) R.string.configure else R.string.connect_sheet))
                 }
                 if (config.isConfigured) {
                     Button(
@@ -135,7 +137,7 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
                     ) {
                         Icon(Icons.Outlined.Sync, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Synchroniser")
+                        Text(stringResource(R.string.sync_now))
                     }
                 }
             }
@@ -158,17 +160,17 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
             onDismissRequest = { editDevice = false },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Nom de cet appareil")
-                    InfoHint("Ce nom apparaît dans la feuille à côté de chaque modification faite depuis ce téléphone.")
+                    Text(stringResource(R.string.device_name_title))
+                    InfoHint(stringResource(R.string.device_name_help))
                 }
             },
             text = {
                 Column {
-                    OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Nom") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.name)) }, modifier = Modifier.fillMaxWidth())
                 }
             },
-            confirmButton = { TextButton(onClick = { viewModel.setDeviceName(name); editDevice = false }) { Text("Enregistrer") } },
-            dismissButton = { TextButton(onClick = { editDevice = false }) { Text("Annuler") } },
+            confirmButton = { TextButton(onClick = { viewModel.setDeviceName(name); editDevice = false }) { Text(stringResource(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { editDevice = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -182,11 +184,10 @@ private fun SyncConfigDialog(initial: SyncConfig, onDismiss: () -> Unit, onSave:
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Feuille partagée")
+                Text(stringResource(R.string.shared_sheet))
                 InfoHint(
-                    "Collez l'URL de l'application Web Apps Script (se termine par /exec) et la clé secrète " +
-                        "définie dans le script. Utilisez les mêmes sur tous les téléphones du foyer." +
-                        if (initial.isConfigured) "\n\nLaissez l'URL vide pour arrêter la synchronisation." else "",
+                    stringResource(R.string.shared_sheet_help) +
+                        if (initial.isConfigured) stringResource(R.string.shared_sheet_stop_help) else "",
                 )
             }
         },
@@ -194,11 +195,11 @@ private fun SyncConfigDialog(initial: SyncConfig, onDismiss: () -> Unit, onSave:
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     url, { url = it },
-                    label = { Text("URL du script") },
+                    label = { Text(stringResource(R.string.script_url)) },
                     placeholder = { Text("https://script.google.com/macros/s/…/exec") },
                     isError = !urlOk,
                     supportingText = if (!urlOk) {
-                        { Text("L'adresse doit commencer par https://") }
+                        { Text(stringResource(R.string.url_must_start_https)) }
                     } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     maxLines = 3,
@@ -206,7 +207,7 @@ private fun SyncConfigDialog(initial: SyncConfig, onDismiss: () -> Unit, onSave:
                 )
                 OutlinedTextField(
                     secret, { secret = it },
-                    label = { Text("Clé secrète") },
+                    label = { Text(stringResource(R.string.secret_key)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -218,8 +219,8 @@ private fun SyncConfigDialog(initial: SyncConfig, onDismiss: () -> Unit, onSave:
             TextButton(
                 onClick = { onSave(SyncConfig(url, secret)) },
                 enabled = urlOk && (url.isBlank() || secret.isNotBlank()),
-            ) { Text("Enregistrer") }
+            ) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

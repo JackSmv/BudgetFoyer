@@ -1,5 +1,11 @@
 package com.foyer.budget.ui.settings
 
+import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
+import com.foyer.budget.i18n.AppLanguage
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
+import androidx.compose.ui.res.stringResource
 import com.foyer.budget.ui.components.InfoHint
 import com.foyer.budget.ui.components.SavingsTag
 import com.foyer.budget.data.TransactionType
@@ -110,15 +116,16 @@ fun SettingsScreen(
         TopAppBar(
             windowInsets = WindowInsets(0.dp),
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            title = { Text("Réglages") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+            title = { Text(stringResource(R.string.settings)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 SyncSection(viewModel) { msg -> scope.launch { snackbar.showSnackbar(msg) } }
             }
+            item { LanguageSection() }
             item {
-                SectionCard(title = "Devise") {
+                SectionCard(title = stringResource(R.string.currency)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MoneySettings.choices.forEach { (code, label) ->
                             FilterChip(
@@ -136,26 +143,24 @@ fun SettingsScreen(
             }
             item {
                 SectionCard(
-                    title = "Arrivée du salaire",
-                    info = "Un revenu saisi à partir de ce jour est proposé pour le mois suivant (salaire anticipé). " +
-                        "Les dépenses payées avec ce salaire avant le 1er du mois se marquent « Déjà consommé » : " +
-                        "elles sont déduites du salaire du mois suivant.",
+                    title = stringResource(R.string.salary_arrival),
+                    info = stringResource(R.string.salary_arrival_help),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("À partir du", Modifier.weight(1f))
-                        FilledTonalIconButton(onClick = { viewModel.setPayday(payday - 1) }) { Icon(Icons.Outlined.Remove, "Moins") }
+                        Text(stringResource(R.string.from_day), Modifier.weight(1f))
+                        FilledTonalIconButton(onClick = { viewModel.setPayday(payday - 1) }) { Icon(Icons.Outlined.Remove, stringResource(R.string.minus)) }
                         Text("$payday", Modifier.width(44.dp), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        FilledTonalIconButton(onClick = { viewModel.setPayday(payday + 1) }) { Icon(Icons.Outlined.Add, "Plus") }
+                        FilledTonalIconButton(onClick = { viewModel.setPayday(payday + 1) }) { Icon(Icons.Outlined.Add, stringResource(R.string.plus)) }
                     }
                 }
             }
             item {
                 SectionCard(
-                    title = "Membres du foyer",
-                    action = { IconButton(onClick = { editMember = Member(name = "") }) { Icon(Icons.Outlined.Add, "Ajouter un membre") } },
+                    title = stringResource(R.string.household_members),
+                    action = { IconButton(onClick = { editMember = Member(name = "") }) { Icon(Icons.Outlined.Add, stringResource(R.string.add_member)) } },
                 ) {
                     if (members.isEmpty()) {
-                        Text("Ajoutez les membres du foyer pour savoir qui a payé quoi.", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.add_members_hint), style = MaterialTheme.typography.bodySmall)
                     }
                     members.forEach { m ->
                         Row(
@@ -181,7 +186,7 @@ fun SettingsScreen(
                                     colorArgb = CategoryPalette.firstOrNull { p -> catalog.categories.none { it.colorArgb == p } }
                                         ?: CategoryPalette[catalog.categories.size % CategoryPalette.size],
                                 )
-                            }) { Icon(Icons.Outlined.Add, "Ajouter une catégorie") }
+                            }) { Icon(Icons.Outlined.Add, stringResource(R.string.add_category)) }
                         },
                     ) {
                         catalog.ofKind(kind).forEachIndexed { i, c ->
@@ -224,8 +229,8 @@ fun SettingsScreen(
     }
     editMember?.let { m ->
         NameDialog(
-            title = if (m.id == 0L) "Nouveau membre" else "Modifier le membre",
-            label = "Prénom",
+            title = stringResource(if (m.id == 0L) R.string.new_member else R.string.edit_member),
+            label = stringResource(R.string.first_name),
             initial = m.name,
             onDismiss = { editMember = null },
             onSave = { viewModel.saveMember(m.copy(name = it)); editMember = null },
@@ -250,12 +255,12 @@ private fun CategoryBlock(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(category.name, fontWeight = FontWeight.Medium)
-                Text("${subs.size} sous-catégorie(s)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.subcategories_n, subs.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (expanded && subs.size > 1) {
-                InfoHint("Les sous-catégories reprennent l'icône de la catégorie, dans une variante de sa couleur.")
+                InfoHint(stringResource(R.string.subcategory_icon_help))
             }
-            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Modifier ${category.name}") }
+            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, stringResource(R.string.edit_named, category.name)) }
             Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
         }
         AnimatedVisibility(expanded) {
@@ -277,7 +282,7 @@ private fun CategoryBlock(
                 TextButton(onClick = onAddSub) {
                     Icon(Icons.Outlined.Add, null)
                     Spacer(Modifier.width(4.dp))
-                    Text("Ajouter une sous-catégorie")
+                    Text(stringResource(R.string.add_subcategory))
                 }
             }
         }
@@ -301,10 +306,10 @@ private fun CategoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial.id == 0L) "Nouvelle catégorie" else "Modifier la catégorie") },
+        title = { Text(stringResource(if (initial.id == 0L) R.string.new_category else R.string.edit_category)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nom") }, singleLine = true)
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true)
                 // An expense category can switch between fixed and variable, but cannot become income.
                 if (initial.kind != CategoryKind.INCOME) {
                     SingleChoiceSegmentedButtonRow {
@@ -313,11 +318,11 @@ private fun CategoryDialog(
                                 selected = kind == k,
                                 onClick = { kind = k },
                                 shape = SegmentedButtonDefaults.itemShape(i, 2),
-                            ) { Text(if (k == CategoryKind.FIXED) "Fixe" else "Variable") }
+                            ) { Text(stringResource(if (k == CategoryKind.FIXED) R.string.fixed else R.string.variable)) }
                         }
                     }
                 }
-                Text("Icône (reprise par toutes ses sous-catégories)", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.icon_label), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     CategoryIcons.forEach { (key, vector) ->
                         val selected = key == icon
@@ -334,8 +339,8 @@ private fun CategoryDialog(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Couleur (synchronisée sur tous les téléphones)", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge)
-                    InfoHint("Un point blanc signale une couleur déjà prise par une autre catégorie.")
+                    Text(stringResource(R.string.color_label), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge)
+                    InfoHint(stringResource(R.string.color_dot_help))
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     (CategoryPalette + listOf(initial.colorArgb).filter { it !in CategoryPalette }).forEach { c ->
@@ -355,15 +360,14 @@ private fun CategoryDialog(
                 }
                 usedColors[color]?.let { names ->
                     Text(
-                        "Couleur déjà utilisée par : ${names.joinToString()}",
+                        stringResource(R.string.color_used_by, names.joinToString()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
                 if (onDelete != null) {
                     Text(
-                        "Supprimer la catégorie supprime aussi ses sous-catégories et leurs budgets. " +
-                            "Les opérations sont conservées (« Sans catégorie »).",
+                        stringResource(R.string.delete_category_warning),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -371,13 +375,13 @@ private fun CategoryDialog(
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank(), onClick = { onSave(initial.copy(name = name.trim(), kind = kind, colorArgb = color, icon = icon)) }) {
-                Text("Enregistrer")
+                Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("Annuler") }
+                if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
@@ -399,11 +403,11 @@ private fun SubCategoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial.id == 0L) "Nouvelle sous-catégorie" else "Modifier la sous-catégorie") },
+        title = { Text(stringResource(if (initial.id == 0L) R.string.new_subcategory else R.string.edit_subcategory)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Intitulé") }, singleLine = true)
-                SelectorField("Catégorie", categoryId, options, { categoryId = it })
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.item)) }, singleLine = true)
+                SelectorField(stringResource(R.string.category), categoryId, options, { categoryId = it })
                 if (type == TransactionType.EXPENSE) {
                     Row(
                         Modifier
@@ -415,18 +419,17 @@ private fun SubCategoryDialog(
                     ) {
                         Checkbox(checked = isSavings, onCheckedChange = { isSavings = it })
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text("C'est une épargne", fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.is_savings), fontWeight = FontWeight.Medium)
                             InfoHint(
-                                "Considérée comme déjà dépensée (elle compte dans les dépenses), et suivie à part : " +
-                                    "accueil, vue globale (cumuls) et Analyses › Épargnes.",
-                                title = "Épargne",
+                                stringResource(R.string.is_savings_help),
+                                title = stringResource(R.string.savings),
                             )
                         }
                     }
                 }
                 if (onDelete != null) {
                     Text(
-                        "Supprimer l'intitulé supprime ses budgets ; ses opérations restent dans la catégorie (« Non précisé »).",
+                        stringResource(R.string.delete_subcategory_warning),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -434,13 +437,13 @@ private fun SubCategoryDialog(
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank(), onClick = { onSave(initial.copy(name = name.trim(), categoryId = categoryId, isSavings = isSavings && type == TransactionType.EXPENSE)) }) {
-                Text("Enregistrer")
+                Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("Annuler") }
+                if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
@@ -460,12 +463,33 @@ private fun NameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(name, { name = it }, label = { Text(label) }, singleLine = true) },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim()) }) { Text("Enregistrer") } },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim()) }) { Text(stringResource(R.string.save)) } },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("Supprimer", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("Annuler") }
+                if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         },
     )
+}
+
+/** Language choice: the screen restarts in the chosen language. */
+@Composable
+private fun LanguageSection() {
+    val activity = LocalContext.current as? Activity
+    SectionCard(title = stringResource(R.string.language)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppLanguage.entries.forEach { lang ->
+                FilterChip(
+                    selected = L10n.language == lang,
+                    onClick = { if (L10n.language != lang && activity != null) L10n.change(activity, lang) },
+                    label = { Text(lang.nativeName) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onSecondary,
+                    ),
+                )
+            }
+        }
+    }
 }

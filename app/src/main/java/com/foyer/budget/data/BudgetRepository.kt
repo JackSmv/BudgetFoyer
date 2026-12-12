@@ -1,5 +1,7 @@
 package com.foyer.budget.data
 
+import com.foyer.budget.i18n.L10n
+import com.foyer.budget.R
 import androidx.room.withTransaction
 import com.foyer.budget.sync.SyncEngine
 import com.foyer.budget.sync.SyncTables
@@ -198,7 +200,7 @@ class BudgetRepository(
         if (categoryDao.subById(subCategoryId)?.isSavings == true) return null
         val spent = transactionDao.spentForSub(subCategoryId, month.key(), excludeTransactionId) + amountCents
         if (spent < budget.limitCents * BudgetAlert.NEAR_THRESHOLD) return null
-        val name = categoryDao.subById(subCategoryId)?.name ?: "Cet intitulé"
+        val name = categoryDao.subById(subCategoryId)?.name ?: L10n.string(R.string.this_item)
         return BudgetAlert(name, month, budget.limitCents, spent)
     }
 
