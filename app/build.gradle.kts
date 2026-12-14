@@ -47,6 +47,11 @@ android {
     }
 
     buildTypes {
+        // Debug builds use the same key when it is available: "Run" from Android Studio then updates a phone
+        // that installed the release APK (Android refuses an update signed with another key).
+        debug {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
         release {
             signingConfigs.findByName("release")?.let { signingConfig = it }
             optimization {
