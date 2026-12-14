@@ -17,6 +17,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.foyer.budget.data.BudgetFocus
+import com.foyer.budget.data.BudgetSort
+import com.foyer.budget.data.CategoryKind
+import com.foyer.budget.data.ReminderSettings
+import java.time.LocalDate
 import java.time.YearMonth
 
 data class BudgetsUiState(
@@ -46,8 +51,38 @@ class BudgetsViewModel(private val repo: BudgetRepository) : ViewModel() {
         description: String,
         unitPriceCents: Long? = null,
         quantity: Double? = null,
+        dueDate: LocalDate? = null,
     ) = viewModelScope.launch {
-        repo.setBudget(subCategoryId, month, limitCents, description, unitPriceCents, quantity)
+        repo.setBudget(subCategoryId, month, limitCents, description, unitPriceCents, quantity, dueDate)
+    }
+
+    /** Budget to scroll to and highlight (opened from a due-date reminder). */
+    val focus: StateFlow<BudgetFocus?> = repo.budgetFocus
+
+    fun clearFocus() = repo.clearBudgetFocus()
+
+    /** Order of the allocated budgets (local preference). */
+    val sort: StateFlow<Map<CategoryKind, BudgetSort>> = repo.settings.budgetSort
+
+    fun setSort(kind: CategoryKind, sort: BudgetSort) = repo.settings.setBudgetSort(kind, sort)
+
+    /** Due-date reminders enabled and how many days ahead (to color the due dates). */
+    val reminders: StateFlow<ReminderSettings> = repo.settings.reminders
+
+    /**
+     * Records an income received for the displayed budget month: a posted income operation
+     * on [categoryId] / [subCategoryId], dated [date] (this month, or the previous one for an early salary).
+     */
+    fun addIncome(categoryId: Long, subCategoryId: Long?, amountCents: Long, date: LocalDate, note: String) = viewModelScope.launch {
+        if (amountCents <= 0) return@launch
+        repo.saveTransaction(
+            Transaction(
+                amountCents = amountCents, type = TransactionType.INCOME,
+                categoryId = categoryId, subCategoryId = subCategoryId, memberId = null,
+                date = date, budgetMonth = month.key(),
+                note = note.trim(),
+            )
+        )
     }
 
     /**

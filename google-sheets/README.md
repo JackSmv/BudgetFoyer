@@ -1,37 +1,52 @@
-# Synchronisation Google Sheets — installation (10 minutes, une seule fois)
+# Synchronisation Google Sheets — installation (5 minutes, une fois par foyer)
 
 Tous les téléphones du foyer partagent la même Google Sheet. L'application reste
 utilisable **hors ligne** : les saisies sont gardées sur le téléphone puis envoyées
 automatiquement dès qu'internet revient.
 
-## 1. Créer la feuille et le script
+Chaque foyer a **sa propre feuille** : ses données ne sont jamais mélangées à celles d'un autre foyer.
+
+## 1. Créer la feuille et coller le script
 
 1. Sur un ordinateur, créez une nouvelle Google Sheet (par exemple « Budget Foyer »).
 2. Menu **Extensions › Apps Script**.
-3. Effacez le contenu de `Code.gs` et collez celui du fichier [`Code.gs`](Code.gs) de ce dossier.
-4. Ligne `const SECRET = 'CHANGEZ-MOI';` : remplacez `CHANGEZ-MOI` par une phrase
-   secrète de votre choix (longue, sans la partager en dehors du foyer).
-5. Enregistrez (icône disquette).
+3. Effacez le contenu de `Code.gs`, collez celui du fichier [`Code.gs`](Code.gs) de ce dossier, puis enregistrez
+   (icône disquette). **Rien à modifier dans le code** : la clé secrète est générée automatiquement.
 
-## 2. Publier le script
+## 2. Publier le script (seule étape que Google impose de faire à la main)
 
 1. **Déployer › Nouveau déploiement**, type **Application Web**.
 2. *Exécuter en tant que* : **Moi** ; *Qui a accès* : **Tout le monde**.
 3. **Déployer**, puis autorisez l'accès à vos feuilles quand Google le demande
    (« Paramètres avancés › Accéder à … » si un avertissement s'affiche : c'est votre propre script).
-4. Copiez l'**URL de l'application Web** (elle se termine par `/exec`).
 
 > « Tout le monde » signifie que l'URL répond sans compte Google ; les données restent
 > protégées par la clé secrète : sans elle, le script refuse toute lecture ou écriture.
 
-## 3. Connecter chaque téléphone
+## 3. Installer la feuille et connecter les téléphones
 
-Dans l'application : **Réglages › Synchronisation Google Sheets › Connecter une feuille**,
-collez l'URL et la clé secrète. Faites de même sur chaque téléphone, et donnez à chacun
-un nom clair (icône crayon à côté de « Cet appareil »), par exemple « Téléphone de Nasolo ».
+1. Revenez sur la feuille et **rechargez la page** : un menu **Budget Foyer** apparaît.
+2. **Budget Foyer › Installer / connecter un téléphone** (la première fois, Google redemande l'autorisation).
+   Le script crée tous les onglets et leurs colonnes, génère la clé secrète du foyer et affiche un **QR code**.
+   Si l'URL du script n'apparaît pas, collez l'URL du déploiement (elle se termine par `/exec`) et touchez
+   « Enregistrer l'URL ».
+3. Sur chaque téléphone : **Réglages › Synchronisation › Connecter une feuille › Scanner le QR code**, visez le code,
+   puis **Enregistrer**. On peut aussi copier le code de connexion et le coller dans le champ URL.
+4. Un téléphone déjà connecté peut connecter les autres : **Réglages › Synchronisation › Connecter un autre
+   téléphone** affiche le même QR code (ou l'envoie par message).
+5. Donnez à chaque téléphone un nom clair (icône crayon à côté de « Cet appareil »).
 
 Le premier téléphone connecté envoie toutes ses données ; les suivants les reçoivent.
 Les catégories et intitulés par défaut sont reconnus comme identiques sur tous les téléphones.
+
+Le menu peut être relancé à tout moment : il ne change pas la clé (les téléphones déjà connectés continuent
+de fonctionner) et ajoute les colonnes manquantes après une mise à jour du script.
+
+> Feuille installée avant ce menu : la clé écrite dans `const SECRET = '…'` reste valable et prioritaire.
+
+> **Appli compilée avec une connexion intégrée** (`budget.syncUrl` / `budget.syncSecret` dans `local.properties`) :
+> elle se connecte d'office à **cette** feuille. Pour un autre foyer, compilez sans ces deux lignes (ou changez la
+> connexion dans Réglages) : sinon il écrirait dans votre feuille.
 
 ## Contenu de la feuille
 

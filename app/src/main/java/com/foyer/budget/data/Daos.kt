@@ -231,6 +231,24 @@ interface BudgetDao {
     suspend fun get(subCategoryId: Long, month: String): Budget?
 
     @Query("SELECT * FROM budgets") suspend fun all(): List<Budget>
+
+    /**
+     * Budgets due between [from] and [to] (epoch days, inclusive), with their sub-category, category and
+     * the posted expenses of their month on that sub-category. Observed: updates when an expense is entered.
+     */
+    @Query(
+        """
+        SELECT b.*, s.name AS subName, s.isSavings AS isSavings, c.name AS categoryName, c.icon AS categoryIcon,
+               c.colorArgb AS categoryColor,
+               (SELECT COALESCE(SUM(t.amountCents), 0) FROM transactions t
+                WHERE t.subCategoryId = b.subCategoryId AND t.budgetMonth = b.yearMonth
+                  AND t.type = 'EXPENSE' AND t.draft = 0) AS spentCents
+        FROM budgets b JOIN sub_categories s ON s.id = b.subCategoryId JOIN categories c ON c.id = s.categoryId
+        WHERE b.dueDate IS NOT NULL AND b.dueDate BETWEEN :from AND :to
+        ORDER BY b.dueDate, s.name
+        """
+    )
+    fun observeDue(from: Long, to: Long): Flow<List<DueRow>>
     @Query("SELECT * FROM budgets WHERE subCategoryId = :subCategoryId") suspend fun forSub(subCategoryId: Long): List<Budget>
 
     @Upsert suspend fun upsert(budget: Budget)

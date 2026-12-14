@@ -70,12 +70,13 @@ fun DashboardScreen(
 ) {
     val s by viewModel.summary.collectAsStateWithLifecycle()
     val savings by viewModel.savings.collectAsStateWithLifecycle()
+    val hideAmounts by viewModel.hideAmounts.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.app_name), stringResource(R.string.dashboard))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item { MonthSelector(s.month, viewModel::selectMonth) }
-            item { HeroSummaryCard(s, savings = savings) }
+            item { HeroSummaryCard(s, savings = savings, hidden = hideAmounts, onToggleHidden = viewModel::toggleHideAmounts) }
             item { BudgetOverviewCard(s, onOpenBudgets) }
             item { FixedVariableCard(s) }
             item { CategoryShareCard(s) }
@@ -149,9 +150,12 @@ private fun CategoryShareCard(s: MonthSummary) {
                             sel?.name ?: stringResource(R.string.total), style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
+                        // The legend already gives each share: the center shows the amount behind it.
+                        val amount = formatMoney(sel?.totalCents ?: s.expenseCents)
                         Text(
-                            sel?.let { stringResource(R.string.percent_value, percent(it.totalCents, s.expenseCents)) } ?: formatMoney(s.expenseCents),
-                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                            amount,
+                            style = if (amount.length > 11) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                         )
                     }
                 }

@@ -157,6 +157,7 @@ fun SettingsScreen(
                     }
                 }
             }
+            item { RemindersSection(viewModel) { msg -> scope.launch { snackbar.showSnackbar(msg) } } }
             item {
                 SectionCard(
                     title = stringResource(R.string.household_members),

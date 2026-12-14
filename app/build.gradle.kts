@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -18,6 +20,15 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Household Google Sheet connection, built into the app so every new install syncs without typing it.
+        // Kept out of git: set budget.syncUrl and budget.syncSecret in local.properties (empty = not configured).
+        val local = Properties().apply {
+            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+        }
+        fun quoted(key: String) = "\"" + local.getProperty(key, "").trim().replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        buildConfigField("String", "DEFAULT_SYNC_URL", quoted("budget.syncUrl"))
+        buildConfigField("String", "DEFAULT_SYNC_SECRET", quoted("budget.syncSecret"))
     }
 
     buildTypes {
@@ -33,6 +44,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -58,6 +70,9 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.work.runtime.ktx)
+    // Connection QR codes: scanning (Google Play services, no camera permission) and drawing.
+    implementation(libs.gms.code.scanner)
+    implementation(libs.zxing.core)
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)

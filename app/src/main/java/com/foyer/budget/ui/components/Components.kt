@@ -93,6 +93,7 @@ fun ScreenHeader(
             }
         }
         actions()
+        com.foyer.budget.ui.due.DueBellAction()
         SettingsAction()
     }
 }

@@ -1,6 +1,21 @@
 package com.foyer.budget.ui
 
 import androidx.annotation.StringRes
+import android.content.Intent
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.foyer.budget.ui.due.DueBell
+import com.foyer.budget.ui.due.DueSheet
+import com.foyer.budget.ui.due.DueViewModel
+import com.foyer.budget.ui.due.LocalDueBell
+import androidx.compose.ui.platform.LocalContext
+import com.foyer.budget.BudgetApplication
+import com.foyer.budget.notify.DueReminders
+import java.time.YearMonth
 import com.foyer.budget.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -63,9 +78,25 @@ private object Routes {
     fun editFromBudget(subId: Long, amountCents: Long?) = "edit?sub=$subId&amount=${amountCents ?: -1}"
 }
 
+/** Page to open on launch, asked by a notification: the Budgets tab of a month. */
+data class OpenRequest(val month: YearMonth?, val subCategoryId: Long? = null) {
+    companion object {
+        fun from(intent: Intent?): OpenRequest? {
+            if (intent?.getStringExtra(DueReminders.EXTRA_OPEN) != DueReminders.OPEN_BUDGETS) return null
+            val month = intent.getStringExtra(DueReminders.EXTRA_MONTH)?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+            val sub = intent.getLongExtra(DueReminders.EXTRA_SUB, -1L).takeIf { it > 0 }
+            return OpenRequest(month, sub)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BudgetApp(navController: NavHostController = rememberNavController()) {
+fun BudgetApp(
+    navController: NavHostController = rememberNavController(),
+    openRequest: OpenRequest? = null,
+    onOpenHandled: () -> Unit = {},
+) {
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     // Bottom bar on every page, hidden only while typing on the keyboard.
@@ -78,6 +109,37 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+
+    // Bell next to Settings: unpaid due dates.
+    val dueViewModel: DueViewModel = viewModel(factory = AppViewModelProvider.Factory)
+    val due by dueViewModel.state.collectAsStateWithLifecycle()
+    var showDue by rememberSaveable { mutableStateOf(false) }
+    val dueBell = DueBell(due.urgentCount) { showDue = true }
+    if (showDue) {
+        DueSheet(
+            state = due,
+            onDismiss = { showDue = false },
+            onOpen = { item ->
+                showDue = false
+                dueViewModel.focus(item)
+                goTo(TopLevel.Budgets)
+            },
+            onSettings = { showDue = false; navController.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+        )
+    }
+
+    val context = LocalContext.current
+    LaunchedEffect(openRequest) {
+        val request = openRequest ?: return@LaunchedEffect
+        val repo = (context.applicationContext as BudgetApplication).repository
+        val month = request.month
+        when {
+            month != null && request.subCategoryId != null -> repo.focusBudget(request.subCategoryId, month)
+            month != null -> repo.selectMonth(month)
+        }
+        goTo(TopLevel.Budgets)
+        onOpenHandled()
     }
 
     Scaffold(
@@ -113,7 +175,7 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
             }
         },
     ) { padding ->
-        CompositionLocalProvider(LocalOpenSettings provides openSettings) {
+        CompositionLocalProvider(LocalOpenSettings provides openSettings, LocalDueBell provides dueBell) {
         NavHost(
             navController = navController,
             startDestination = TopLevel.Dashboard.route,
@@ -136,7 +198,10 @@ fun BudgetApp(navController: NavHostController = rememberNavController()) {
             }
             composable(TopLevel.Budgets.route) {
                 Refreshable {
-                    BudgetsScreen(onNewOperation = { sub, amount -> navController.navigate(Routes.editFromBudget(sub, amount)) })
+                    BudgetsScreen(
+                        onNewOperation = { sub, amount -> navController.navigate(Routes.editFromBudget(sub, amount)) },
+                        onEditTransaction = { navController.navigate(Routes.edit(it)) },
+                    )
                 }
             }
             composable(TopLevel.History.route) {

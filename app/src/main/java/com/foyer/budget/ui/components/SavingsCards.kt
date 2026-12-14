@@ -55,7 +55,7 @@ val SavingsSpentColor = Color(0xFFD9822B)
  * at the end of the displayed month. Funds are not added together.
  */
 @Composable
-fun HeroSavingsBlock(savings: SavingsOverview, month: YearMonth) {
+fun HeroSavingsBlock(savings: SavingsOverview, month: YearMonth, hidden: Boolean = false) {
     if (!savings.isEnabled) return
     Column(
         Modifier
@@ -81,7 +81,7 @@ fun HeroSavingsBlock(savings: SavingsOverview, month: YearMonth) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 Text(
-                    formatMoney(balance),
+                    maskedMoney(balance, hidden),
                     color = if (balance < 0) Color(0xFFFFC9BC) else SavingsLight,
                     style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
                 )

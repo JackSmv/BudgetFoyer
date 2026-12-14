@@ -20,6 +20,10 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -68,6 +72,7 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
     val deviceName by viewModel.deviceName.collectAsStateWithLifecycle()
     var editConfig by remember { mutableStateOf(false) }
     var editDevice by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
 
     val report: (SyncResult) -> Unit = { r ->
         onMessage(
@@ -143,6 +148,13 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
                     }
                 }
             }
+            if (config.isConfigured) {
+                OutlinedButton(onClick = { sharing = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.QrCode2, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.add_a_phone))
+                }
+            }
         }
     }
 
@@ -156,6 +168,7 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
             },
         )
     }
+    if (sharing) ShareConnectionDialog(config) { sharing = false }
     if (editDevice) {
         var name by remember { mutableStateOf(deviceName) }
         AlertDialog(
@@ -181,6 +194,14 @@ fun SyncSection(viewModel: SettingsViewModel, onMessage: (String) -> Unit) {
 private fun SyncConfigDialog(initial: SyncConfig, onDismiss: () -> Unit, onSave: (SyncConfig) -> Unit) {
     var url by remember { mutableStateOf(initial.scriptUrl) }
     var secret by remember { mutableStateOf(initial.secret) }
+    /** Result of the last scan or paste of a connection code (null: nothing to say). */
+    var codeMessage by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    val context = LocalContext.current
+    val applyCode: (SyncConfig) -> Unit = { c ->
+        url = c.scriptUrl
+        secret = c.secret
+        codeMessage = true to L10n.string(R.string.connection_code_read)
+    }
     val urlOk = url.isBlank() || url.trim().startsWith("https://") || url.trim().startsWith("http://127.0.0.1")
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -195,8 +216,36 @@ private fun SyncConfigDialog(initial: SyncConfig, onDismiss: () -> Unit, onSave:
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Fastest: scan the QR code shown by the sheet's "Budget Foyer" menu or by a connected phone.
+                Button(
+                    onClick = {
+                        scanConnectionCode(context) { config, error ->
+                            when {
+                                config != null -> applyCode(config)
+                                error != null -> codeMessage = false to error
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Outlined.QrCodeScanner, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.scan_qr_code))
+                }
+                codeMessage?.let { (ok, text) ->
+                    Text(text, style = MaterialTheme.typography.bodySmall, color = if (ok) Positive else Negative, fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    stringResource(R.string.or_paste_code),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 OutlinedTextField(
-                    url, { url = it },
+                    url, { v ->
+                        // A pasted connection code fills both fields.
+                        val code = SyncConfig.fromConnectionCode(v)
+                        if (code != null) applyCode(code) else url = v
+                    },
                     label = { Text(stringResource(R.string.script_url)) },
                     placeholder = { Text("https://script.google.com/macros/s/…/exec") },
                     isError = !urlOk,

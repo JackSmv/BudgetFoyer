@@ -1,6 +1,11 @@
 package com.foyer.budget.ui.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
+import com.foyer.budget.BudgetApplication
+import com.foyer.budget.data.ReminderSettings
+import com.foyer.budget.notify.DueReminders
+import java.time.LocalDate
 import androidx.lifecycle.viewModelScope
 import com.foyer.budget.data.BudgetRepository
 import com.foyer.budget.data.Catalog
@@ -46,6 +51,18 @@ class SettingsViewModel(private val repo: BudgetRepository) : ViewModel() {
     }
 
     fun setPayday(day: Int) = repo.settings.setPayday(day)
+
+    val reminders: StateFlow<ReminderSettings> = repo.settings.reminders
+
+    fun setReminders(settings: ReminderSettings) = repo.settings.setReminders(settings)
+
+    /** Posts the due-date reminder right away; returns the number of budgets in it. */
+    suspend fun remindNow(context: Context): Int {
+        val app = context.applicationContext as BudgetApplication
+        val items = DueReminders.dueItems(app.database, LocalDate.now(), repo.settings.reminders.value.daysBefore)
+        DueReminders.post(context, items)
+        return items.size
+    }
 
     fun saveCategory(category: Category) = viewModelScope.launch { repo.saveCategory(category) }
     fun deleteCategory(category: Category) = viewModelScope.launch { repo.deleteCategory(category) }

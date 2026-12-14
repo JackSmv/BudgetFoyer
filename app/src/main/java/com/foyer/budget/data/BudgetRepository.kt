@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import java.time.YearMonth
 
+/** Budget of a sub-category and month that Budgets must scroll to and highlight. */
+data class BudgetFocus(val subCategoryId: Long, val month: YearMonth)
+
 /** Alert shown when an expense brings a sub-category close to (or over) its limit. */
 data class BudgetAlert(
     val subName: String,
@@ -61,6 +64,20 @@ class BudgetRepository(
 
     fun selectMonth(month: YearMonth) {
         _selectedMonth.value = month
+    }
+
+    private val _budgetFocus = MutableStateFlow<BudgetFocus?>(null)
+    /** Budget to show in Budgets (opened from a due-date reminder), until that screen has scrolled to it. */
+    val budgetFocus: StateFlow<BudgetFocus?> = _budgetFocus.asStateFlow()
+
+    /** Shows [month] and asks Budgets to scroll to the budget of [subCategoryId] and highlight it. */
+    fun focusBudget(subCategoryId: Long, month: YearMonth) {
+        selectMonth(month)
+        _budgetFocus.value = BudgetFocus(subCategoryId, month)
+    }
+
+    fun clearBudgetFocus() {
+        _budgetFocus.value = null
     }
 
     private val categoryDao = db.categoryDao()
@@ -225,6 +242,7 @@ class BudgetRepository(
         description: String = "",
         unitPriceCents: Long? = null,
         quantity: Double? = null,
+        dueDate: java.time.LocalDate? = null,
     ) = change {
         val sub = categoryDao.subById(subCategoryId) ?: return@change
         val uid = SyncTables.budgetUid(sub.uid, month.key())
@@ -242,6 +260,7 @@ class BudgetRepository(
                     conflictDetails = null,
                     unitPriceCents = unitPriceCents?.takeIf { quantity != null },
                     quantity = quantity?.takeIf { unitPriceCents != null },
+                    dueDate = dueDate,
                 )
             )
             queue(BUDGETS, uid)
@@ -260,6 +279,8 @@ class BudgetRepository(
             previous.map {
                 it.copy(
                     yearMonth = month.key(), updatedAt = stamp, updatedBy = device,
+                    // Same day of the following month (clamped to its length: 31 → 30, 28…).
+                    dueDate = it.dueDate?.plusMonths(1),
                     syncRev = current[it.subCategoryId]?.syncRev ?: 0, conflictCount = 0, conflictDetails = null,
                 )
             }

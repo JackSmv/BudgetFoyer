@@ -196,6 +196,7 @@ class SyncEngine(
                         .put("description", b.description)
                         .put("prix_unitaire", b.unitPriceCents?.let(::centsToUnits) ?: "")
                         .put("quantite", b.quantity ?: "")
+                        .put("echeance", b.dueDate?.toString() ?: "")
                         .put("conflit", b.conflictCount)
                         .put("conflit_details", b.conflictDetails ?: "")
                 }
@@ -351,6 +352,7 @@ class SyncEngine(
                 // After a conflict merge the limit is no longer unit price × quantity: keep the amount only.
                 unitPriceCents = unitPrice.takeIf { quantity != null && r.conflictCount == 0 },
                 quantity = quantity.takeIf { unitPrice != null && r.conflictCount == 0 },
+                dueDate = r.str("echeance")?.let { runCatching { java.time.LocalDate.parse(it.take(10)) }.getOrNull() },
             )
         )
         return true
