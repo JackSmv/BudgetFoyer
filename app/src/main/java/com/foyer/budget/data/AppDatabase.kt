@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Category::class, SubCategory::class, Member::class, Transaction::class, Budget::class, OutboxEntry::class],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -23,7 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "budget_foyer.db")
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 // v1 was only a prototype: start again from an empty database.
                 .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
                 .addCallback(SeedCallback)
@@ -126,6 +126,13 @@ val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `budgets` ADD COLUMN `unitPriceCents` INTEGER")
         db.execSQL("ALTER TABLE `budgets` ADD COLUMN `quantity` REAL")
+    }
+}
+
+/** v9 -> v10: due date of a budget (payment reminders). */
+val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `budgets` ADD COLUMN `dueDate` INTEGER")
     }
 }
 

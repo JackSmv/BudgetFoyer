@@ -44,6 +44,8 @@ data class CategoryLine(
     val icon: String get() = category?.icon.orEmpty()
     val totalCents: Long = subs.sumOf { it.spentCents }
     val budgetCents: Long? = subs.mapNotNull { it.budgetCents }.takeIf { it.isNotEmpty() }?.sum()
+    /** Nearest due date among its sub-categories' budgets (null: none). */
+    val earliestDueDate: java.time.LocalDate? = subs.mapNotNull { it.budget?.dueDate }.minOrNull()
     /** Spending of the sub-categories that have a budget (to compare with [budgetCents]). */
     val budgetedSpentCents: Long = subs.filter { it.budgetCents != null }.sumOf { it.spentCents }
 }

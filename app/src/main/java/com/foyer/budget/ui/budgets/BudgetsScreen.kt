@@ -87,8 +87,26 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
-import java.text.Collator
-import java.util.Locale
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.foyer.budget.data.BudgetSort
+import com.foyer.budget.data.ReminderSettings
+import java.time.LocalDate
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.outlined.Event
+import kotlinx.coroutines.delay
 
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -98,20 +116,33 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.foyer.budget.ui.components.label
 
-/** French alphabetical order (accents and case ignored). */
-private val frenchCollator: Collator = Collator.getInstance(Locale.FRANCE).apply { strength = Collator.PRIMARY }
-private val frenchOrder: Comparator<String> = Comparator { a, b -> frenchCollator.compare(a, b) }
-
 @Composable
 fun BudgetsScreen(
     /** Opens a new prefilled transaction: sub-category and suggested amount (remaining allocation). */
     onNewOperation: (subId: Long, amountCents: Long?) -> Unit,
+    /** Opens an existing operation (income entered in the "Revenus" section). */
+    onEditTransaction: (Long) -> Unit,
     viewModel: BudgetsViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val s = state.summary
     var editing by remember { mutableStateOf<SubLine?>(null) }
     var sending by remember { mutableStateOf<SubLine?>(null) }
+    var addingIncome by remember { mutableStateOf<IncomeTarget?>(null) }
+    val sorts by viewModel.sort.collectAsStateWithLifecycle()
+    val reminders by viewModel.reminders.collectAsStateWithLifecycle()
+    val focus by viewModel.focus.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    /** Sub-category highlighted after arriving from a due-date reminder. */
+    var highlightedSub by remember { mutableStateOf<Long?>(null) }
+    val context = LocalContext.current
+    // Due-date reminders need the notification permission (Android 13+): asked when a due date is set.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val askNotificationPermission = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
     var expanded by rememberSaveable { mutableStateOf(setOf<Long>()) }
     /** Expense kinds whose unallocated categories are currently shown. */
     var showUnallocatedKinds by rememberSaveable { mutableStateOf(setOf<String>()) }
@@ -123,6 +154,25 @@ fun BudgetsScreen(
         }
     }
 
+    // Arriving from a due-date reminder: expand its category, scroll to it and highlight the sub-category
+    // (once the summary of the right month is loaded).
+    LaunchedEffect(focus, s) {
+        val f = focus ?: return@LaunchedEffect
+        if (s.month != f.month) return@LaunchedEffect
+        val line = s.expenseLines.firstOrNull { l -> l.subs.any { it.sub?.id == f.subCategoryId } } ?: return@LaunchedEffect
+        val categoryId = line.category?.id ?: return@LaunchedEffect
+        viewModel.clearFocus()
+        expanded = expanded + categoryId
+        if (line.budgetCents == null) showUnallocatedKinds = showUnallocatedKinds + line.kind.name
+        highlightedSub = f.subCategoryId
+        // Outside this effect: clearing the focus restarts it, which must not cancel the scroll.
+        scope.launch {
+            listState.scrollToKey("c$categoryId")
+            delay(HIGHLIGHT_MS)
+            if (highlightedSub == f.subCategoryId) highlightedSub = null
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(
@@ -130,7 +180,7 @@ fun BudgetsScreen(
                 stringResource(R.string.budgets_subtitle),
                 info = stringResource(R.string.budgets_help),
             )
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                 item { MonthSelector(state.month, viewModel::selectMonth) }
                 item { BudgetOverviewCard(s) }
                 item {
@@ -145,11 +195,14 @@ fun BudgetsScreen(
                         Text(stringResource(R.string.copy_all_budgets))
                     }
                 }
+                incomeSection(s, onAdd = { addingIncome = it }, onOpen = onEditTransaction)
                 CategoryKind.expenseKinds.forEach { kind ->
-                    // Allocated categories first, then the unallocated ones (collapsed by default), each in alphabetical order.
+                    // Allocated categories first (in the chosen order), then the unallocated ones
+                    // (collapsed by default, alphabetical).
                     val lines = s.expenseLines.filter { it.kind == kind && it.category != null }.sortedWith(compareBy(frenchOrder) { it.name })
                     if (lines.isEmpty()) return@forEach
-                    val allocated = lines.filter { it.budgetCents != null }
+                    val sort = sorts[kind] ?: BudgetSort.ALPHABETICAL
+                    val allocated = sortAllocated(lines.filter { it.budgetCents != null }, sort, { it.name }, { it.earliestDueDate }) { it.budgetCents!! - it.budgetedSpentCents }
                     val unallocated = lines.filter { it.budgetCents == null }
                     val showUnallocated = kind.name in showUnallocatedKinds
                     val toggleUnallocated = {
@@ -162,12 +215,17 @@ fun BudgetsScreen(
                             spentCents = lines.sumOf { it.totalCents },
                         )
                     }
+                    // Each kind has its own order (e.g. A → Z for fixed, due date for variable expenses).
+                    item(key = "sort$kind") { BudgetSortBar(sort) { viewModel.setSort(kind, it) } }
                     val card: LazyListScope.(List<CategoryLine>) -> Unit = { group ->
                         items(group, key = { "c${it.category!!.id}" }) { line ->
                             val id = line.category!!.id
                             CategoryBudgetCard(
                                 line = line,
                                 previous = state.previous,
+                                sort = sort,
+                                reminders = reminders,
+                                highlightedSub = highlightedSub,
                                 expanded = id in expanded,
                                 onToggle = { expanded = if (id in expanded) expanded - id else expanded + id },
                                 onCopyCategory = { viewModel.copyCategory(id, report) },
@@ -201,6 +259,19 @@ fun BudgetsScreen(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+
+    addingIncome?.let { target ->
+        IncomeDialog(
+            target = target,
+            month = state.month,
+            onDismiss = { addingIncome = null },
+            onSave = { cents, date, note ->
+                viewModel.addIncome(target.categoryId, target.subCategoryId, cents, date, note)
+                addingIncome = null
+                scope.launch { snackbar.showSnackbar(L10n.string(R.string.income_added, formatMoney(cents))) }
+            },
+        )
     }
 
     sending?.let { line ->
@@ -249,6 +320,7 @@ fun BudgetsScreen(
         val quantityTotal = if (unitPriceCents != null && quantityValue != null) Math.round(unitPriceCents * quantityValue) else null
         val versions = remember(sub) { parseConflictVersions(sub.budget?.conflictDetails) }
         var resolved by remember(sub) { mutableStateOf(false) }
+        var dueDate by remember(sub) { mutableStateOf(sub.budget?.dueDate) }
         val prev = state.previous[subId]
         AlertDialog(
             onDismissRequest = { editing = null },
@@ -329,6 +401,12 @@ fun BudgetsScreen(
                         minLines = 2,
                         maxLines = 5,
                     )
+                    Spacer(Modifier.height(12.dp))
+                    DueDateField(
+                        dueDate = dueDate,
+                        defaultDate = state.month.atDay(minOf(LocalDate.now().dayOfMonth, state.month.lengthOfMonth())),
+                        onChange = { dueDate = it },
+                    )
                     if (prev != null && !byQuantity) {
                         Spacer(Modifier.height(8.dp))
                         AssistChip(
@@ -344,8 +422,9 @@ fun BudgetsScreen(
                     // As a quantity, both values are required (to remove the limit, untick and clear the field).
                     enabled = !byQuantity || (quantityTotal != null && quantityTotal > 0),
                     onClick = {
-                        if (byQuantity) viewModel.setLimit(subId, quantityTotal, description, unitPriceCents, quantityValue)
-                        else viewModel.setLimit(subId, parseMoneyToCents(text), description)
+                        if (byQuantity) viewModel.setLimit(subId, quantityTotal, description, unitPriceCents, quantityValue, dueDate)
+                        else viewModel.setLimit(subId, parseMoneyToCents(text), description, dueDate = dueDate)
+                        if (dueDate != null && reminders.enabled) askNotificationPermission()
                         editing = null
                     },
                 ) { Text(stringResource(R.string.save)) }
@@ -359,6 +438,9 @@ fun BudgetsScreen(
 private fun CategoryBudgetCard(
     line: CategoryLine,
     previous: Map<Long, Long>,
+    sort: BudgetSort,
+    reminders: ReminderSettings,
+    highlightedSub: Long?,
     expanded: Boolean,
     onToggle: () -> Unit,
     onCopyCategory: () -> Unit,
@@ -401,6 +483,18 @@ private fun CategoryBudgetCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                // Nearest due date of its sub-categories (what the "due date" order is based on).
+                line.earliestDueDate?.let { due ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                        Icon(Icons.Outlined.Event, null, Modifier.size(13.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(R.string.next_due_date, due.shortLabel(withYear = false)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
             IconButton(onClick = onCopyCategory, enabled = hasPrevious) {
                 Icon(
@@ -421,21 +515,21 @@ private fun CategoryBudgetCard(
                 if (line.subs.isEmpty()) {
                     Text(stringResource(R.string.add_subcategories_for_budget), style = MaterialTheme.typography.bodySmall)
                 }
-                // Allocated first, then unallocated, each in alphabetical order ("Non précisé" last).
+                // Allocated first, in the chosen order, then unallocated in alphabetical order ("Non précisé" last).
                 // Beyond 3 sub-categories, the unallocated ones are collapsed.
-                val sorted = remember(line.subs) {
-                    line.subs.sortedWith(
-                        compareBy<SubLine> { it.budgetCents == null }.thenBy { it.sub == null }.thenBy(frenchOrder) { it.name },
-                    )
+                val allocated = remember(line.subs, sort) {
+                    sortAllocated(line.subs.filter { it.budgetCents != null }, sort, { it.name }, { it.budget?.dueDate }) { it.budgetCents!! - it.spentCents }
                 }
-                val allocated = sorted.filter { it.budgetCents != null }
-                val unallocated = sorted.filter { it.budgetCents == null }
-                val collapsible = sorted.size > 3 && unallocated.isNotEmpty()
+                val unallocated = remember(line.subs) {
+                    line.subs.filter { it.budgetCents == null }.sortedWith(compareBy<SubLine> { it.sub == null }.thenBy(frenchOrder) { it.name })
+                }
+                val collapsible = line.subs.size > 3 && unallocated.isNotEmpty()
                 var showUnallocated by rememberSaveable(line.category?.id) { mutableStateOf(false) }
                 val row: @Composable (SubLine) -> Unit = { sub ->
                     HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     SubBudgetRow(
-                        sub, sub.sub?.id?.let(previous::get), line.subColor(sub), line.icon,
+                        sub, sub.sub?.id?.let(previous::get), line.subColor(sub), line.icon, reminders,
+                        highlighted = sub.sub != null && sub.sub.id == highlightedSub,
                         onCopy = { sub.sub?.let { onCopySub(it.id) } },
                         onClick = { onEditSub(sub) },
                         onAdjust = { onAdjustSub(sub) },
@@ -518,6 +612,8 @@ private fun SubBudgetRow(
     previous: Long?,
     color: androidx.compose.ui.graphics.Color,
     icon: String,
+    reminders: ReminderSettings,
+    highlighted: Boolean,
     onCopy: () -> Unit,
     onClick: () -> Unit,
     onAdjust: () -> Unit,
@@ -529,9 +625,25 @@ private fun SubBudgetRow(
     val over = sub.isOverBudget
     // Direct or adjusted send: only if some allocation remains (and not for savings, already allocated).
     val canSend = editable && !isFund && (sub.remainingCents ?: 0) > 0
+    // Highlight (arrival from a due-date reminder): brought into view, then fades out.
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val highlight by animateColorAsState(
+        if (highlighted) Accent.copy(alpha = 0.28f) else androidx.compose.ui.graphics.Color.Transparent,
+        animationSpec = tween(600), label = "highlight",
+    )
+    LaunchedEffect(highlighted) {
+        if (highlighted) {
+            delay(450) // the category is expanding
+            bringIntoView.bringIntoView()
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoView)
+            .clip(MaterialTheme.shapes.small)
+            .background(highlight)
+            .then(if (highlighted) Modifier.border(2.dp, Accent, MaterialTheme.shapes.small).padding(horizontal = 6.dp) else Modifier)
             .then(if (over) Modifier.clip(MaterialTheme.shapes.small).background(Negative.copy(alpha = 0.10f)) else Modifier)
             .then(if (editable) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 6.dp, horizontal = if (over) 6.dp else 0.dp),
@@ -553,6 +665,9 @@ private fun SubBudgetRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
+                }
+                sub.budget?.dueDate?.let { due ->
+                    DueBadge(due, (sub.budgetCents ?: 0) - sub.spentCents, isFund, reminders)
                 }
                 sub.budget?.description?.takeIf { it.isNotBlank() }?.let {
                     Text(
@@ -619,6 +734,20 @@ private fun BudgetProgress(spent: Long, budget: Long, color: androidx.compose.ui
         color = if (over) Negative else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 3.dp),
     )
+}
+
+/** How long a budget reached from a reminder stays highlighted. */
+private const val HIGHLIGHT_MS = 4_000L
+
+/** Scrolls until the item of [key] is visible, then brings it to the top. Items are laid out lazily: searched page by page. */
+private suspend fun LazyListState.scrollToKey(key: Any) {
+    scrollToItem(0)
+    repeat(80) {
+        layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.let { animateScrollToItem(it.index); return }
+        val last = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return
+        if (last >= layoutInfo.totalItemsCount - 1) return
+        scrollToItem(last)
+    }
 }
 
 /** Entered quantity (comma or dot as decimal separator), strictly positive. */

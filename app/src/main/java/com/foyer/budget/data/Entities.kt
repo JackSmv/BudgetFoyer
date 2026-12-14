@@ -151,6 +151,8 @@ data class Budget(
     /** Budget entered as a quantity: unit price × quantity = [limitCents]. Null otherwise. */
     val unitPriceCents: Long? = null,
     val quantity: Double? = null,
+    /** Due date of the payment (rent, subscription…): reminders are sent before it while unpaid. Null: none. */
+    val dueDate: LocalDate? = null,
 ) {
     val isQuantity: Boolean get() = unitPriceCents != null && quantity != null
 }
@@ -190,6 +192,23 @@ data class TransactionDetails(
 ) {
     /** Main label: the sub-category if any, otherwise the category. */
     val title: String get() = subCategoryName ?: categoryName ?: L10n.string(R.string.uncategorized)
+}
+
+/** Budget with a due date, its sub-category and what was already spent on it that month. */
+data class DueRow(
+    @Embedded val budget: Budget,
+    val subName: String,
+    val isSavings: Boolean,
+    val categoryName: String,
+    val categoryIcon: String,
+    val categoryColor: Long,
+    val spentCents: Long,
+) {
+    /**
+     * Left to pay. A savings budget is allocated without an operation (nothing tells whether it was set aside):
+     * its whole limit stays due.
+     */
+    val remainingCents: Long get() = budget.limitCents - if (isSavings) 0 else spentCents
 }
 
 /** Allocations (amounts set aside) of a savings fund for a month. */

@@ -150,6 +150,13 @@ test('quantity budgets: unit price and quantity transmitted', () => {
   assert.strictEqual(row.quantite, 30);
 });
 
+test('budget due date transmitted as a full date', () => {
+  const app = fresh();
+  app.post({ ...A, since: 0, changes: [{ table: 'budgets', uid: 's1_2026-12', op: 'upsert', updatedAt: 1000, data: { sous_categorie_uid: 's1', sous_categorie: 'Loyer', mois: '2026-12', plafond: 500000, description: '', echeance: '2026-12-05' } }] });
+  const row = app.post({ ...B, since: 0, changes: [] }).rows.budgets[0];
+  assert.strictEqual(row.echeance, '2026-12-05');
+});
+
 test('unknown version (baseRev 0): no merge, the most recent wins', () => {
   const app = fresh();
   app.post({ ...A, since: 0, changes: [op('t1', 5000, { ...opData, montant: 30000 })] });
@@ -225,6 +232,46 @@ test('old sheet without a brouillon column: column added at the end, data intact
   assert.strictEqual(byUid.t1.montant, 25000);
   assert.strictEqual(byUid.t1.appareil, 'Téléphone A');
   assert.strictEqual(byUid.t2.brouillon, true);
+});
+
+test('new household: setup creates the tabs and a random key, sync then works with it', () => {
+  const app = createContext('CHANGEZ-MOI');
+  // Before setup, nothing is accepted (no key yet, not even the placeholder).
+  assert.strictEqual(app.post({ ...A, key: 'CHANGEZ-MOI', since: 0, changes: [] }).ok, false);
+  const info = app.ctx.installSheet_();
+  assert.ok(/^[0-9a-f]{64}$/.test(info.secret));
+  assert.strictEqual(info.url, '');
+  ['categories', 'sous_categories', 'membres', 'operations', 'budgets', 'journal'].forEach((t) => assert.ok(app.sheets[t], t));
+  assert.strictEqual(app.sheets.budgets.cells[0][0], 'uid');
+  const r = app.post({ ...A, key: info.secret, since: 0, changes: [op('t1', 1000, opData)] });
+  assert.strictEqual(r.ok, true);
+  // Running it again keeps the same key (phones already connected keep working).
+  assert.strictEqual(app.ctx.installSheet_().secret, info.secret);
+});
+
+test('setup: deployed URL found (dev URL turned into exec), connection code readable by the app', () => {
+  const app = createContext('CHANGEZ-MOI');
+  app.ctx.deployedUrl = 'https://script.google.com/macros/s/ABC/dev';
+  const info = app.ctx.installSheet_();
+  assert.strictEqual(info.url, 'https://script.google.com/macros/s/ABC/exec');
+  const code = app.ctx.connectionCode_(info.url, info.secret);
+  assert.strictEqual(code, 'budgetfoyer://connect?url=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FABC%2Fexec&key=' + info.secret);
+});
+
+test('setup: typed URL validated and saved', () => {
+  const app = createContext('CHANGEZ-MOI');
+  app.ctx.installSheet_();
+  assert.throws(() => app.ctx.saveUrl('http://example.com'));
+  const code = app.ctx.saveUrl(' https://script.google.com/macros/s/XYZ/exec ');
+  assert.ok(code.startsWith('budgetfoyer://connect?url=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FXYZ%2Fexec&key='));
+  assert.strictEqual(app.ctx.installSheet_().url, 'https://script.google.com/macros/s/XYZ/exec');
+});
+
+test('existing household: a key written in the code is kept and wins', () => {
+  const app = createContext('my-own-key');
+  assert.strictEqual(app.ctx.installSheet_().secret, 'my-own-key');
+  assert.strictEqual(app.props.secret, undefined);
+  assert.strictEqual(app.post({ ...A, key: 'my-own-key', since: 0, changes: [] }).ok, true);
 });
 
 console.log(`${n} tests passed`);

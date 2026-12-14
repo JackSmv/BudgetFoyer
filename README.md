@@ -24,6 +24,8 @@ dans les budgets (« Reste à affecter »).
 ## Écrans
 - **Accueil** : solde, revenus/dépenses, déjà consommé, avancement des budgets, charges fixes vs variables,
   % des dépenses par catégorie (anneau) et par sous-catégorie (barres), dernières opérations.
+  L'icône **œil** de la carte du solde masque / affiche tous ses montants (choix gardé sur le téléphone).
+  Dans l'anneau, toucher une catégorie affiche son **montant** au centre (le % est déjà dans la légende).
 - **Opérations** : liste du mois groupée par jour, ou **par catégorie** (total et % de chaque catégorie) ;
   filtres par type (dépenses, revenus, déjà consommé) et **par catégorie** (ou « Sans catégorie ») ;
   **recherche** (icône 🔍) dans l'intitulé, la catégorie, la description, le membre, l'appareil ou le montant
@@ -40,9 +42,24 @@ dans les budgets (« Reste à affecter »).
   À l'enregistrement d'une dépense, une **alerte** prévient si le budget de l'intitulé est presque atteint
   (≥ 80 %), atteint ou dépassé (« Enregistrer quand même » ou « Modifier »).
 - **Budgets** : plafonds par intitulé, avec une **description** facultative ; reprise du mois précédent en un clic (tout, par catégorie ou par intitulé).
+  - Section **Revenus** (au-dessus des charges fixes) : ce qui a été reçu ce mois-ci par intitulé de revenu, avec ses
+    opérations (toucher pour les modifier) ; **Saisir** enregistre un revenu (montant, date, description) directement
+    comme opération du mois affiché. Une date du mois précédent = salaire anticipé, compté dans le mois affiché.
+  - **Ordre des budgets alloués** : A → Z, « Moins de reste » (dépassés et presque épuisés d'abord), « Plus de reste »
+    ou « Échéance » (la plus proche d'abord, sans échéance à la fin ; chaque catégorie affiche sa prochaine échéance),
+    pour les catégories et leurs intitulés ; un bouton de tri par section (charges fixes, charges variables), réglable
+    séparément (choix gardé sur le téléphone ; les non alloués restent alphabétiques).
+  - **Date d'échéance** (facultative, dans *Allocation*) : badge sur l'intitulé (payé, bientôt, en retard) ; reprise du
+    mois précédent = même jour du mois suivant. **Rappels** : une notification par jour (dès 8 h) liste les budgets à
+    échéance dans les N jours (Réglages › Rappels d'échéance : le jour même, 1, 3 ou 7 jours avant) dont les dépenses
+    n'atteignent pas encore le plafond, et ceux en retard depuis moins d'une semaine. Toucher la notification ouvre Budgets.
 - **Vue globale** : « Tous les mois » (flux mensuels, cumul) ou « Par mois » : bilan complet du mois choisi
   (flux jour par jour avec solde cumulé, revenus − déjà consommé − dépenses, budgets, détail par catégorie, opérations).
 - **Analyses** : évolution mensuelle d'une catégorie ou sous-catégorie (dépenses, revenus), ou d'une épargne sur 3, 6, 12 mois ou tout, moyenne, répartition.
+- Sur toutes les pages : **cloche** des échéances à côté de Réglages (pastille rouge = nombre d'échéances en retard ou
+  dans la fenêtre de rappel) ; elle ouvre la liste des budgets à échéance non payés (en retard, bientôt, plus tard sur
+  31 jours) ; toucher une ligne (ou la notification) ouvre Budgets sur son mois, déplie la catégorie et fait défiler
+  jusqu'à l'intitulé, mis en surbrillance quelques secondes.
 - Sur toutes les pages : bouton **Réglages** en haut et barre de navigation en bas (masquée pendant la saisie au clavier).
 - **Réglages** (icône ⚙ sur l'accueil) : synchronisation Google Sheets, nom de l'appareil, devise, jour de paie,
   membres du foyer, catégories et sous-catégories.
@@ -85,7 +102,8 @@ jamais additionnées entre elles.
 Les données sont d'abord enregistrées sur le téléphone (fonctionne sans internet), puis synchronisées avec une
 Google Sheet commune à tout le foyer via un petit script Apps Script. Chaque modification porte la date et le nom
 de l'appareil qui l'a faite ; l'onglet `journal` de la feuille en garde l'historique.
-Installation : [google-sheets/README.md](google-sheets/README.md).
+Installation (une feuille par foyer, menu **Budget Foyer** dans la feuille, connexion des téléphones par QR code) :
+[google-sheets/README.md](google-sheets/README.md).
 
 ### Conflits
 Il y a **conflit** quand une opération ou un budget est modifié sur un téléphone alors qu'un autre téléphone l'avait
@@ -122,7 +140,8 @@ Source : `google-sheets/Code.gs` et `app/src/main/java/com/foyer/budget/sync/Syn
 | Devise (Ar / € / $) | ❌ Non | Reste sur le téléphone. Seul l'affichage change : les montants sont envoyés sans devise. |
 | Jour d'arrivée du salaire | ❌ Non | Reste sur le téléphone. Il ne fait que proposer le mois budgétaire d'une nouvelle saisie ; le mois retenu, lui, est synchronisé. |
 | Nom de l'appareil | ⚠️ Pas comme réglage | Joint à chaque modification (colonne `appareil` et onglet `journal`), mais non partagé comme paramètre. |
-| URL du script et clé secrète | ❌ Non | À saisir sur chaque téléphone |
+| URL du script et clé secrète | ❌ Non | Intégrées à l'appli au moment de la compilation (`local.properties`, voir plus bas) : une nouvelle installation se connecte seule. Sinon, à saisir sur chaque téléphone |
+| Rappels d'échéance, ordre des budgets, montants masqués | ❌ Non | Propres à chaque téléphone |
 | Curseur de synchronisation, file d'attente | ❌ Non | Fonctionnement interne |
 
 #### Onglet `categories`
@@ -182,6 +201,8 @@ Source : `google-sheets/Code.gs` et `app/src/main/java/com/foyer/budget/sync/Syn
 | `mois` | Mois du plafond | 2026-12 |
 | `plafond` | Montant maximum, en unités ; après un conflit, somme des plafonds | 90000 |
 | `description` | Description libre du budget | Plein + vidange |
+| `prix_unitaire` / `quantite` | Budget saisi en quantité (prix unitaire × quantité = plafond) | 2500 / 30 |
+| `echeance` | Date d'échéance du paiement (rappels), vide si aucune | 2026-12-05 |
 | `conflit` / `conflit_details` | Comme pour les opérations | 0 / *(vide)* |
 
 #### Colonnes de suivi, ajoutées à chacun des 5 onglets ci-dessus
@@ -225,5 +246,13 @@ app/src/main/java/com/foyer/budget/
 ```
 
 ## Lancer
+Connexion automatique à la Google Sheet du foyer : dans `local.properties` (non versionné), renseigner
+```
+budget.syncUrl=https://script.google.com/macros/s/…/exec
+budget.syncSecret=la-clé-secrète
+```
+puis recompiler : à la première ouverture, l'appli se connecte seule à la feuille et récupère les données (seulement
+si la connexion n'a jamais été réglée sur ce téléphone ; une modification ou déconnexion manuelle est conservée).
+
 Ouvrir le dossier dans Android Studio puis *Run*. En ligne de commande : `./gradlew assembleDebug`, tests : `./gradlew testDebugUnitTest`.
 Script de synchronisation : `google-sheets/Code.gs` (tests : `node google-sheets/test/test.js`).

@@ -22,5 +22,10 @@ class DashboardViewModel(private val repo: BudgetRepository) : ViewModel() {
     val savings: StateFlow<SavingsOverview> = repo.savings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SavingsOverview())
 
+    /** Amounts of the balance card hidden (eye button). */
+    val hideAmounts: StateFlow<Boolean> = repo.settings.hideHomeAmounts
+
+    fun toggleHideAmounts() = repo.settings.setHideHomeAmounts(!hideAmounts.value)
+
     fun selectMonth(month: YearMonth) = repo.selectMonth(month)
 }

@@ -64,10 +64,12 @@ function createContext(secret = 'test-secret') {
       createTextOutput: (text) => ({ text, setMimeType() { return this; } }),
     },
     Session: { getScriptTimeZone: () => 'Indian/Antananarivo' },
+    ScriptApp: { getService: () => ({ getUrl: () => ctx.deployedUrl || null }) },
     Utilities: {
+      getUuid: () => require('crypto').randomUUID(),
       formatDate: (d, _tz, fmt) => (fmt === 'yyyy-MM-dd' ? d.toISOString().slice(0, 10) : d.toISOString().slice(0, 7)),
     },
-    JSON, Date, Number, String, Object, Array,
+    JSON, Date, Number, String, Object, Array, encodeURIComponent,
   };
   vm.createContext(ctx);
   const code = fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8');
