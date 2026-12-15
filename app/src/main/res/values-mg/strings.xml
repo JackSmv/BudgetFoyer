@@ -413,4 +413,25 @@
     <string name="previous_year">Taona teo aloha</string>
     <string name="next_year">Taona manaraka</string>
     <string name="total_budgeted_excludes_consumed">Tsy tafiditra ny %1$s efa lany mialoha (efa nesorina tamin\'ny vola niditra)</string>
+    <string name="category_savings_help">Ny sokajy tahiry dia manana ny fizarany manokana ao amin\'ny Tetibola, eo ambanin\'ny vola miditra, ary lasa tahiry avokoa ny anarany rehetra: atokana ny tetibolany, ary alaina amin\'ny tahiry ny fandaniana atao aminy.</string>
+    <string name="category_savings_warning">Ho lasa tahiry avokoa ny anaran\'ity sokajy ity.</string>
+    <string name="sub_savings_forced">Tahiry foana: tahiry ny sokajy « %1$s ».</string>
+    <string name="section_cap">Fetra</string>
+    <string name="section_cap_of">Fetran\'ny « %1$s »</string>
+    <string name="section_cap_help">Tsy afaka mihoatra an\'io fetra io ny fitambaran\'ny tetibolan\'ity fizarana ity.</string>
+    <string name="cap_fixed_amount">Vola raikitra</string>
+    <string name="cap_percent_of_income">Isan-jaton\'ny vola miditra rehetra</string>
+    <string name="cap_amount">Habetsaky ny fetra</string>
+    <string name="cap_percentage">Isan-jaton\'ny vola miditra</string>
+    <string name="cap_income_base">Vola niditra tamin\'ny volana: %1$s</string>
+    <string name="cap_no_income_yet">Tsy mbola misy vola miditra voasoratra amin\'ity volana ity: 0 ny fetra raha tsy mbola voasoratra izy.</string>
+    <string name="cap_percent_max">Tsy afaka mihoatra ny 100 % ny isan-jato.</string>
+    <string name="cap_result">Fetra: %1$s</string>
+    <string name="cap_already_allocated">Efa voazara amin\'ity fizarana ity: %1$s</string>
+    <string name="cap_below_allocated">Tsy afaka ambany noho ny efa voazara ny fetra: ahenao aloha ny tetibola sasany.</string>
+    <string name="cap_percent_short">Fetra %1$s %%</string>
+    <string name="section_over_cap">Mihoatra ny fetra %1$s ny voazara (nihena ny vola miditra).</string>
+    <string name="cap_available_in_section">Ambony indrindra ho an\'ity tetibola ity (fetra « %2$s »): %1$s</string>
+    <string name="cap_exceeded_in_section">Mihoatra ny fetra « %1$s »: %2$s ambony indrindra ho an\'ity tetibola ity.</string>
+    <string name="budgets_copied_some_skipped">Tetibola %1$d nalaina, %2$d tsy nalaina (mihoatra ny fetran\'ny fizarana)</string>
 </resources>

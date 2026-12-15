@@ -9,6 +9,7 @@ import com.foyer.budget.sync.SyncTables.BUDGETS
 import com.foyer.budget.sync.SyncTables.CATEGORIES
 import com.foyer.budget.sync.SyncTables.DELETE
 import com.foyer.budget.sync.SyncTables.MEMBERS
+import com.foyer.budget.sync.SyncTables.SECTION_CAPS
 import com.foyer.budget.sync.SyncTables.SUBS
 import com.foyer.budget.sync.SyncTables.TRANSACTIONS
 import com.foyer.budget.sync.SyncTables.UPSERT
@@ -85,20 +86,33 @@ class BudgetRepository(
     private val transactionDao = db.transactionDao()
     private val budgetDao = db.budgetDao()
     private val outbox = db.outboxDao()
+    private val capDao = db.sectionCapDao()
 
     // ---- Traceability and queue ----
     private fun now() = System.currentTimeMillis()
     private val device get() = settings.deviceName.value
 
-    private suspend fun queue(entity: String, uid: String, op: String = UPSERT, baseRev: Long = 0) =
+    /** Set when the current [change] queued something to send. */
+    private var queued = false
+
+    private suspend fun queue(entity: String, uid: String, op: String = UPSERT, baseRev: Long = 0) {
         outbox.upsert(OutboxEntry(entity, uid, op, now(), baseRev))
+        queued = true
+    }
 
     private suspend fun queueAll(entity: String, uids: List<String>) = uids.forEach { queue(entity, it) }
 
-    /** Runs a local change in a transaction, then requests a sync. */
+    /**
+     * Runs a local change in a transaction, then requests a sync, only if something was queued:
+     * an action that changes nothing (copy with nothing to copy, budget refused by a cap…) sends nothing.
+     */
     private suspend fun <T> change(block: suspend () -> T): T {
-        val result = db.withTransaction { block() }
-        onLocalChange()
+        var sent = false
+        val result = db.withTransaction {
+            queued = false
+            block().also { sent = queued }
+        }
+        if (sent) onLocalChange()
         return result
     }
 
@@ -107,10 +121,18 @@ class BudgetRepository(
         combine(categoryDao.observeCategories(), categoryDao.observeSubCategories(), ::Catalog)
 
     suspend fun saveCategory(category: Category) = change {
-        val c = category.copy(updatedAt = now(), updatedBy = device)
-        if (c.id == 0L) categoryDao.insert(c.copy(position = categoryDao.nextCategoryPosition()))
-        else categoryDao.update(c)
+        // Income cannot be savings.
+        val c = category.copy(updatedAt = now(), updatedBy = device, isSavings = category.isSavings && category.kind != CategoryKind.INCOME)
+        val id = if (c.id == 0L) categoryDao.insert(c.copy(position = categoryDao.nextCategoryPosition()))
+        else c.id.also { categoryDao.update(c) }
         queue(CATEGORIES, c.uid)
+        // A savings category makes all its sub-categories savings.
+        if (c.isSavings) {
+            categoryDao.subCategoriesOf(id).filterNot { it.isSavings }.forEach { s ->
+                categoryDao.update(s.copy(isSavings = true, updatedAt = now(), updatedBy = device))
+                queue(SUBS, s.uid)
+            }
+        }
     }
 
     suspend fun deleteCategory(category: Category) = change {
@@ -123,7 +145,9 @@ class BudgetRepository(
     }
 
     suspend fun saveSubCategory(sub: SubCategory, previousCategoryId: Long? = null) = change {
-        val s = sub.copy(updatedAt = now(), updatedBy = device)
+        // Every sub-category of a savings category is savings.
+        val forced = categoryDao.categoryById(sub.categoryId)?.isSavings == true
+        val s = sub.copy(updatedAt = now(), updatedBy = device, isSavings = sub.isSavings || forced)
         if (s.id == 0L) {
             categoryDao.insert(s.copy(position = categoryDao.nextSubPosition(s.categoryId)))
         } else {
@@ -243,10 +267,19 @@ class BudgetRepository(
         unitPriceCents: Long? = null,
         quantity: Double? = null,
         dueDate: java.time.LocalDate? = null,
-    ) = change {
-        val sub = categoryDao.subById(subCategoryId) ?: return@change
+    ): Boolean = change {
+        val sub = categoryDao.subById(subCategoryId) ?: return@change false
         val uid = SyncTables.budgetUid(sub.uid, month.key())
         val existing = budgetDao.get(subCategoryId, month.key())
+        // The section's allocations must stay within its cap (the screen already prevents it).
+        if (limitCents != null && limitCents > 0) {
+            val sections = sectionResolver()
+            val section = sections(subCategoryId)
+            if (section != null) {
+                val allocated = budgetDao.getForMonth(month.key()).filter { sections(it.subCategoryId) == section }.sumOf { it.limitCents }
+                if (!capAllows(capCents(month, section), allocated, existing?.limitCents ?: 0, limitCents)) return@change false
+            }
+        }
         if (limitCents == null || limitCents <= 0) {
             budgetDao.delete(subCategoryId, month.key())
             queue(BUDGETS, uid, DELETE, baseRev = existing?.syncRev ?: 0)
@@ -265,16 +298,65 @@ class BudgetRepository(
             )
             queue(BUDGETS, uid)
         }
+        true
+    }
+
+    /** Section of each sub-category (from its category), read from the database. */
+    private suspend fun sectionResolver(): (Long) -> BudgetSection? {
+        val categories = categoryDao.allCategories().associateBy { it.id }
+        val subs = categoryDao.allSubs().associate { it.id to categories[it.categoryId]?.section }
+        return { subs[it] }
+    }
+
+    /** Cap of [section] for [month] in cents, or null without a cap. */
+    private suspend fun capCents(month: YearMonth, section: BudgetSection): Long? =
+        capDao.get(month.key(), section)?.capCents(transactionDao.incomeForMonth(month.key()))
+
+    // ---- Section caps ----
+    fun sectionCaps(month: YearMonth): Flow<List<SectionCap>> = capDao.observeForMonth(month.key())
+
+    /** Sets the cap of a section for a month (fixed amount or percentage of the month's income). */
+    suspend fun setSectionCap(month: YearMonth, section: BudgetSection, mode: CapMode, amountCents: Long?, percent: Double?) = change {
+        val cap = SectionCap(
+            month.key(), section, mode,
+            amountCents = amountCents.takeIf { mode == CapMode.AMOUNT },
+            percent = percent.takeIf { mode == CapMode.PERCENT },
+            updatedAt = now(), updatedBy = device,
+        )
+        capDao.upsert(cap)
+        queue(SECTION_CAPS, cap.uid)
+    }
+
+    suspend fun removeSectionCap(month: YearMonth, section: BudgetSection) = change {
+        capDao.delete(month.key(), section)
+        queue(SECTION_CAPS, SectionCap(month.key(), section, CapMode.AMOUNT).uid, DELETE)
     }
 
     /**
      * Copies the previous month's limits. [filter] restricts the copy to some sub-categories
      * (one category, a single sub-category…). Returns the number of limits copied.
      */
-    suspend fun copyBudgetsFromPreviousMonth(month: YearMonth, filter: (Long) -> Boolean = { true }): Int = change {
-        val previous = budgetDao.getForMonth(month.minusMonths(1).key()).filter { filter(it.subCategoryId) }
+    suspend fun copyBudgetsFromPreviousMonth(
+        month: YearMonth,
+        /** Also copies the section caps (the "copy all" button). */
+        withCaps: Boolean = false,
+        filter: (Long) -> Boolean = { true },
+    ): CopyResult = change {
         val stamp = now()
-        val current = budgetDao.getForMonth(month.key()).associateBy { it.subCategoryId }
+        if (withCaps) {
+            capDao.getForMonth(month.minusMonths(1).key()).forEach { c ->
+                val copy = c.copy(yearMonth = month.key(), updatedAt = stamp, updatedBy = device)
+                capDao.upsert(copy)
+                queue(SECTION_CAPS, copy.uid)
+            }
+        }
+        val candidates = budgetDao.getForMonth(month.minusMonths(1).key()).filter { filter(it.subCategoryId) }
+        val currentList = budgetDao.getForMonth(month.key())
+        val income = transactionDao.incomeForMonth(month.key())
+        val caps = capDao.getForMonth(month.key()).associate { it.section to it.capCents(income) }
+        // Budgets that would push their section over its cap are not copied.
+        val previous = budgetsWithinCaps(candidates, currentList, sectionResolver()) { caps[it] }
+        val current = currentList.associateBy { it.subCategoryId }
         budgetDao.upsertAll(
             previous.map {
                 it.copy(
@@ -288,10 +370,10 @@ class BudgetRepository(
         previous.forEach { b ->
             categoryDao.subById(b.subCategoryId)?.let { queue(BUDGETS, SyncTables.budgetUid(it.uid, month.key())) }
         }
-        previous.size
+        CopyResult(previous.size, candidates.size - previous.size)
     }
 
-    suspend fun copyCategoryBudgets(categoryId: Long, month: YearMonth): Int {
+    suspend fun copyCategoryBudgets(categoryId: Long, month: YearMonth): CopyResult {
         val ids = categoryDao.subCategoriesOf(categoryId).map { it.id }.toSet()
         return copyBudgetsFromPreviousMonth(month) { it in ids }
     }

@@ -164,4 +164,25 @@ class MonthSummaryTest {
         assertEquals(0, s.preConsumedBudgetCents)
         assertEquals(400_000, s.totalBudgetCents)
     }
+
+    /** Real case (Dec 2026): "Échéance" became savings, its 673 000 instalment was paid by an operation. */
+    @Test fun savingsInstalmentPaidByAnOperationIsSettled() {
+        val cat = catalog.copy(subCategories = catalog.subCategories + SubCategory(35, 1, "Échéance", isSavings = true))
+        val paid = buildMonthSummary(
+            YearMonth.of(2026, 12),
+            listOf(tx(6_322_400, TransactionType.INCOME, 3, 30), tx(673_000, TransactionType.EXPENSE, 1, 35)),
+            cat, listOf(Budget(35, "2026-12", 673_000)),
+        ).allSubLines.first { it.second.sub?.id == 35L }.second
+        assertEquals(673_000, paid.spentCents) // the allocation
+        assertEquals(673_000, paid.fundSpentCents) // the payment from the fund
+        assertEquals(0, paid.dueRemainingCents)
+        val unpaid = buildMonthSummary(YearMonth.of(2026, 12), emptyList(), cat, listOf(Budget(35, "2026-12", 673_000)))
+            .allSubLines.first { it.second.sub?.id == 35L }.second
+        assertEquals(673_000, unpaid.dueRemainingCents)
+        // A regular budget is still paid by its spending.
+        val rent = buildMonthSummary(
+            YearMonth.of(2026, 12), listOf(tx(300_000, TransactionType.EXPENSE, 1, 10)), catalog, listOf(Budget(10, "2026-12", 500_000)),
+        ).allSubLines.first { it.second.sub?.id == 10L }.second
+        assertEquals(200_000, rent.dueRemainingCents)
+    }
 }

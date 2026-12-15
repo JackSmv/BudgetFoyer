@@ -19,6 +19,8 @@ interface CategoryDao {
     @Query("SELECT * FROM sub_categories WHERE categoryId = :categoryId")
     suspend fun subCategoriesOf(categoryId: Long): List<SubCategory>
 
+    @Query("SELECT * FROM categories WHERE isSavings = 1") suspend fun savingsCategories(): List<Category>
+
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM categories")
     suspend fun nextCategoryPosition(): Int
 
@@ -210,6 +212,10 @@ interface TransactionDao {
     )
     suspend fun spentForSub(subCategoryId: Long, month: String, excludeId: Long): Long
 
+    /** Posted income of a budget month (the base of a section cap in percent). */
+    @Query("SELECT COALESCE(SUM(amountCents), 0) FROM transactions WHERE budgetMonth = :month AND type = 'INCOME' AND draft = 0")
+    suspend fun incomeForMonth(month: String): Long
+
     @Upsert suspend fun upsert(transaction: Transaction): Long
 
     @Query("UPDATE transactions SET syncRev = :rev WHERE uid = :uid")
@@ -278,4 +284,23 @@ interface OutboxDao {
     /** Removes the entry only if it has not been modified in the meantime. */
     @Query("DELETE FROM sync_outbox WHERE entity = :entity AND uid = :uid AND queuedAt = :queuedAt")
     suspend fun remove(entity: String, uid: String, queuedAt: Long)
+}
+
+@Dao
+interface SectionCapDao {
+    @Query("SELECT * FROM section_caps WHERE yearMonth = :month")
+    fun observeForMonth(month: String): Flow<List<SectionCap>>
+
+    @Query("SELECT * FROM section_caps WHERE yearMonth = :month")
+    suspend fun getForMonth(month: String): List<SectionCap>
+
+    @Query("SELECT * FROM section_caps WHERE yearMonth = :month AND section = :section")
+    suspend fun get(month: String, section: BudgetSection): SectionCap?
+
+    @Query("SELECT * FROM section_caps") suspend fun all(): List<SectionCap>
+
+    @Upsert suspend fun upsert(cap: SectionCap)
+
+    @Query("DELETE FROM section_caps WHERE yearMonth = :month AND section = :section")
+    suspend fun delete(month: String, section: BudgetSection)
 }

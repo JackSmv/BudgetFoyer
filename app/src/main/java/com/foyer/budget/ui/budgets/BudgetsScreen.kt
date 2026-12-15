@@ -115,6 +115,17 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.foyer.budget.ui.components.label
+import com.foyer.budget.data.BudgetSection
+import com.foyer.budget.data.CapMode
+import com.foyer.budget.data.CopyResult
+import com.foyer.budget.data.SectionCap
+import com.foyer.budget.data.capAllows
+import com.foyer.budget.data.sectionAllocatedCents
+import com.foyer.budget.data.sectionLines
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun BudgetsScreen(
@@ -148,11 +159,19 @@ fun BudgetsScreen(
     var showUnallocatedKinds by rememberSaveable { mutableStateOf(setOf<String>()) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val report: (Int) -> Unit = { n ->
+    val report: (CopyResult) -> Unit = { r ->
         scope.launch {
-            snackbar.showSnackbar(if (n == 0) L10n.string(R.string.no_budget_to_copy) else L10n.string(R.string.budgets_copied, n))
+            snackbar.showSnackbar(
+                when {
+                    r.skipped > 0 -> L10n.string(R.string.budgets_copied_some_skipped, r.copied, r.skipped)
+                    r.copied == 0 -> L10n.string(R.string.no_budget_to_copy)
+                    else -> L10n.string(R.string.budgets_copied, r.copied)
+                }
+            )
         }
     }
+    /** Section whose cap is being entered (cap popup). */
+    var cappingSection by remember { mutableStateOf<BudgetSection?>(null) }
 
     // Arriving from a due-date reminder: expand its category, scroll to it and highlight the sub-category
     // (once the summary of the right month is loaded).
@@ -163,7 +182,7 @@ fun BudgetsScreen(
         val categoryId = line.category?.id ?: return@LaunchedEffect
         viewModel.clearFocus()
         expanded = expanded + categoryId
-        if (line.budgetCents == null) showUnallocatedKinds = showUnallocatedKinds + line.kind.name
+        if (line.budgetCents == null) line.category.section?.let { showUnallocatedKinds = showUnallocatedKinds + it.name }
         highlightedSub = f.subCategoryId
         // Outside this effect: clearing the focus restarts it, which must not cancel the scroll.
         scope.launch {
@@ -196,10 +215,11 @@ fun BudgetsScreen(
                     }
                 }
                 incomeSection(s, onAdd = { addingIncome = it }, onOpen = onEditTransaction)
-                CategoryKind.expenseKinds.forEach { kind ->
+                // Sections: savings just below the income, then fixed and variable expenses.
+                BudgetSection.entries.forEach { kind ->
                     // Allocated categories first (in the chosen order), then the unallocated ones
                     // (collapsed by default, alphabetical).
-                    val lines = s.expenseLines.filter { it.kind == kind && it.category != null }.sortedWith(compareBy(frenchOrder) { it.name })
+                    val lines = s.sectionLines(kind).sortedWith(compareBy(frenchOrder) { it.name })
                     if (lines.isEmpty()) return@forEach
                     val sort = sorts[kind] ?: BudgetSort.ALPHABETICAL
                     val allocated = sortAllocated(lines.filter { it.budgetCents != null }, sort, { it.name }, { it.earliestDueDate }) { it.budgetCents!! - it.budgetedSpentCents }
@@ -213,6 +233,10 @@ fun BudgetsScreen(
                             label = kind.label,
                             allocatedCents = lines.sumOf { it.budgetCents ?: 0 },
                             spentCents = lines.sumOf { it.totalCents },
+                            cap = state.caps[kind],
+                            capCents = state.capCents(kind),
+                            onCapChecked = { checked -> if (checked) cappingSection = kind else viewModel.removeSectionCap(kind) },
+                            onEditCap = { cappingSection = kind },
                         )
                     }
                     // Each kind has its own order (e.g. A → Z for fixed, due date for variable expenses).
@@ -259,6 +283,20 @@ fun BudgetsScreen(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+
+    cappingSection?.let { section ->
+        SectionCapDialog(
+            section = section,
+            current = state.caps[section],
+            incomeCents = s.incomeCents,
+            allocatedCents = s.sectionAllocatedCents(section),
+            onDismiss = { cappingSection = null },
+            onSave = { mode, amount, percent ->
+                viewModel.setSectionCap(section, mode, amount, percent)
+                cappingSection = null
+            },
+        )
     }
 
     addingIncome?.let { target ->
@@ -322,6 +360,13 @@ fun BudgetsScreen(
         var resolved by remember(sub) { mutableStateOf(false) }
         var dueDate by remember(sub) { mutableStateOf(sub.budget?.dueDate) }
         val prev = state.previous[subId]
+        // Section cap: the section's allocations must stay within it.
+        val section = s.expenseLines.firstOrNull { l -> l.subs.any { it.sub?.id == subId } }?.category?.section
+        val capCents = section?.let(state::capCents)
+        val sectionAllocated = section?.let(s::sectionAllocatedCents) ?: 0
+        val oldCents = sub.budgetCents ?: 0
+        val newCents = (if (byQuantity) quantityTotal else parseMoneyToCents(text)) ?: 0
+        val withinCap = capAllows(capCents, sectionAllocated, oldCents, newCents)
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(stringResource(R.string.budget_of, sub.name)) },
@@ -393,6 +438,17 @@ fun BudgetsScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
                     }
+                    if (section != null && capCents != null) {
+                        val available = capCents - (sectionAllocated - oldCents)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (withinCap) stringResource(R.string.cap_available_in_section, formatMoney(available.coerceAtLeast(0)), section.label)
+                            else stringResource(R.string.cap_exceeded_in_section, section.label, formatMoney(available.coerceAtLeast(0))),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (withinCap) MaterialTheme.colorScheme.onSurfaceVariant else Negative,
+                            fontWeight = if (withinCap) null else FontWeight.SemiBold,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = description,
@@ -420,7 +476,8 @@ fun BudgetsScreen(
             confirmButton = {
                 TextButton(
                     // As a quantity, both values are required (to remove the limit, untick and clear the field).
-                    enabled = !byQuantity || (quantityTotal != null && quantityTotal > 0),
+                    // Refused when the section cap would be exceeded.
+                    enabled = withinCap && (!byQuantity || (quantityTotal != null && quantityTotal > 0)),
                     onClick = {
                         if (byQuantity) viewModel.setLimit(subId, quantityTotal, description, unitPriceCents, quantityValue, dueDate)
                         else viewModel.setLimit(subId, parseMoneyToCents(text), description, dueDate = dueDate)
@@ -560,24 +617,79 @@ private fun CategoryBudgetCard(
 }
 
 /** Expense-kind heading with its allocated, spent and balance totals. */
+/**
+ * Section title with its totals. The "Plafond" checkbox sets a cap on the section's allocations;
+ * when set, the cap comes first on the totals line (tap it to change it).
+ */
 @Composable
-private fun KindHeader(label: String, allocatedCents: Long, spentCents: Long) {
+private fun KindHeader(
+    label: String,
+    allocatedCents: Long,
+    spentCents: Long,
+    cap: SectionCap?,
+    capCents: Long?,
+    onCapChecked: (Boolean) -> Unit,
+    onEditCap: () -> Unit,
+) {
     val balance = allocatedCents - spentCents
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp)) {
-        Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            KindTotal(stringResource(R.string.allocated), allocatedCents, MaterialTheme.colorScheme.onSurface)
+    val overCap = capCents != null && allocatedCents > capCents
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            Row(
+                Modifier.clip(MaterialTheme.shapes.small).clickable { onCapChecked(cap == null) }.padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = cap != null, onCheckedChange = onCapChecked)
+                Text(stringResource(R.string.section_cap), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (cap != null && capCents != null) {
+                KindTotal(
+                    if (cap.mode == CapMode.PERCENT) stringResource(R.string.cap_percent_short, formatPercent(cap.percent ?: 0.0))
+                    else stringResource(R.string.section_cap),
+                    capCents,
+                    if (overCap) Negative else MaterialTheme.colorScheme.primary,
+                    // Inner padding: the rounded clip would otherwise cut the first letter.
+                    Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onEditCap).padding(horizontal = 4.dp),
+                    edit = true,
+                )
+            }
+            KindTotal(stringResource(R.string.allocated), allocatedCents, if (overCap) Negative else MaterialTheme.colorScheme.onSurface)
             KindTotal(stringResource(R.string.expenses), spentCents, MaterialTheme.colorScheme.onSurface)
             KindTotal(stringResource(R.string.balance), balance, if (balance >= 0) Positive else Negative)
+        }
+        if (overCap) {
+            Text(
+                stringResource(R.string.section_over_cap, formatMoney(allocatedCents - capCents!!)),
+                style = MaterialTheme.typography.bodySmall, color = Negative, modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun RowScope.KindTotal(label: String, cents: Long, color: androidx.compose.ui.graphics.Color) {
-    Column(Modifier.weight(1f)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(formatMoney(cents), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
+private fun RowScope.KindTotal(
+    label: String,
+    cents: Long,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    /** Shows a small pencil: the value can be tapped to change it. */
+    edit: Boolean = false,
+) {
+    Column(modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (edit) Icon(Icons.Outlined.Edit, null, Modifier.padding(start = 2.dp).size(12.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+        // Up to four amounts share the line: the text shrinks rather than being cut.
+        BasicText(
+            formatMoney(cents),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, color = color),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.titleSmall.fontSize),
+        )
     }
 }
 
@@ -667,7 +779,7 @@ private fun SubBudgetRow(
                     )
                 }
                 sub.budget?.dueDate?.let { due ->
-                    DueBadge(due, (sub.budgetCents ?: 0) - sub.spentCents, isFund, reminders)
+                    DueBadge(due, sub.dueRemainingCents, isFund, reminders)
                 }
                 sub.budget?.description?.takeIf { it.isNotBlank() }?.let {
                     Text(

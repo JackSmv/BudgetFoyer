@@ -54,7 +54,8 @@ de fonctionner) et ajoute les colonnes manquantes après une mise à jour du scr
 |---|---|
 | `operations` | Dépenses et revenus (date, mois budgétaire, montant, catégorie, intitulé, payé par, déjà consommé, note) |
 | `budgets` | Plafonds par intitulé et par mois |
-| `categories`, `sous_categories`, `membres` | Catalogue du foyer |
+| `plafonds_sections` | Plafond de chaque section de Budgets (épargnes, charges fixes, charges variables) par mois : montant fixe ou % des revenus |
+| `categories`, `sous_categories`, `membres` | Catalogue du foyer (`epargne` : catégorie ou intitulé d'épargne) |
 | `journal` | **Traçabilité** : date, appareil, onglet, action (création, modification, suppression, ignorée) et résumé |
 
 Chaque ligne indique aussi `modifie_le` et `appareil` : la dernière modification et

@@ -15,13 +15,15 @@ const CONNECT_PREFIX = 'budgetfoyer://connect';
 
 /** Business columns of each tab (after "uid"). */
 const TABLES = {
-  categories: ['nom', 'type', 'couleur', 'ordre', 'icone'],
+  categories: ['nom', 'type', 'couleur', 'ordre', 'icone', 'epargne'],
   sous_categories: ['categorie_uid', 'categorie', 'nom', 'ordre', 'epargne'],
   membres: ['nom'],
   operations: ['date', 'mois_budgetaire', 'type', 'montant', 'categorie_uid', 'categorie',
     'sous_categorie_uid', 'sous_categorie', 'membre_uid', 'membre', 'deja_consomme', 'note', 'brouillon', 'epargne_uid', 'epargne', 'conflit', 'conflit_details'],
   budgets: ['sous_categorie_uid', 'sous_categorie', 'mois', 'plafond', 'description', 'conflit', 'conflit_details',
     'prix_unitaire', 'quantite', 'echeance'],
+  /** Cap of a Budgets section (SAVINGS, FIXED, VARIABLE) for a month: fixed amount or % of the month's income. */
+  plafonds_sections: ['mois', 'section', 'mode', 'montant', 'pourcentage'],
 };
 /**
  * Tabs where a conflict (same row modified on two devices without syncing in between)
@@ -433,6 +435,8 @@ function summary_(tableName, data) {
         data.brouillon ? '(brouillon)' : ''].join(' ').replace(/\s+/g, ' ').trim();
     case 'budgets':
       return [data.sous_categorie, data.mois, data.plafond, data.description || ''].join(' ').trim();
+    case 'plafonds_sections':
+      return [data.section, data.mois, data.mode === 'PERCENT' ? data.pourcentage + ' %' : data.montant].join(' ').trim();
     default:
       return String(data.nom || '');
   }

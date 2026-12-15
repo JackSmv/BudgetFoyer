@@ -8,8 +8,8 @@ import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Category::class, SubCategory::class, Member::class, Transaction::class, Budget::class, OutboxEntry::class],
-    version = 10,
+    entities = [Category::class, SubCategory::class, Member::class, Transaction::class, Budget::class, OutboxEntry::class, SectionCap::class],
+    version = 11,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -19,11 +19,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun budgetDao(): BudgetDao
     abstract fun outboxDao(): OutboxDao
+    abstract fun sectionCapDao(): SectionCapDao
 
     companion object {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "budget_foyer.db")
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 // v1 was only a prototype: start again from an empty database.
                 .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
                 .addCallback(SeedCallback)
@@ -133,6 +134,18 @@ val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
 val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `budgets` ADD COLUMN `dueDate` INTEGER")
+    }
+}
+
+/** v10 -> v11: savings categories and section caps of Budgets. */
+val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `categories` ADD COLUMN `isSavings` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `section_caps` (`yearMonth` TEXT NOT NULL, `section` TEXT NOT NULL, " +
+                "`mode` TEXT NOT NULL, `amountCents` INTEGER, `percent` REAL, `updatedAt` INTEGER NOT NULL DEFAULT 0, " +
+                "`updatedBy` TEXT, PRIMARY KEY(`yearMonth`, `section`))"
+        )
     }
 }
 

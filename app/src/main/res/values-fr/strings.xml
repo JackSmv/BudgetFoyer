@@ -413,4 +413,25 @@
     <string name="previous_year">Année précédente</string>
     <string name="next_year">Année suivante</string>
     <string name="total_budgeted_excludes_consumed">Hors %1$s déjà consommé (déjà déduit des revenus)</string>
+    <string name="category_savings_help">Une catégorie d\'épargne a sa propre section dans Budgets, juste sous les revenus, et tous ses intitulés deviennent des épargnes : leur budget est mis de côté, et les dépenses faites dessus sont prises sur l\'épargne.</string>
+    <string name="category_savings_warning">Tous les intitulés de cette catégorie deviendront des épargnes.</string>
+    <string name="sub_savings_forced">Toujours une épargne : la catégorie « %1$s » est une épargne.</string>
+    <string name="section_cap">Plafond</string>
+    <string name="section_cap_of">Plafond « %1$s »</string>
+    <string name="section_cap_help">Le total des budgets de cette section ne pourra pas dépasser ce plafond.</string>
+    <string name="cap_fixed_amount">Montant fixe</string>
+    <string name="cap_percent_of_income">Pourcentage du total des revenus</string>
+    <string name="cap_amount">Montant du plafond</string>
+    <string name="cap_percentage">Pourcentage des revenus</string>
+    <string name="cap_income_base">Total des revenus du mois : %1$s</string>
+    <string name="cap_no_income_yet">Aucun revenu saisi pour ce mois : le plafond vaut 0 tant que les revenus ne sont pas saisis.</string>
+    <string name="cap_percent_max">Le pourcentage ne peut pas dépasser 100 %.</string>
+    <string name="cap_result">Plafond : %1$s</string>
+    <string name="cap_already_allocated">Déjà alloué dans cette section : %1$s</string>
+    <string name="cap_below_allocated">Le plafond ne peut pas être inférieur au total déjà alloué : baissez d\'abord certains budgets.</string>
+    <string name="cap_percent_short">Plafond %1$s %%</string>
+    <string name="section_over_cap">Les alloués dépassent le plafond de %1$s (les revenus ont baissé).</string>
+    <string name="cap_available_in_section">Maximum pour ce budget (plafond « %2$s ») : %1$s</string>
+    <string name="cap_exceeded_in_section">Dépasse le plafond « %1$s » : %2$s maximum pour ce budget.</string>
+    <string name="budgets_copied_some_skipped">%1$d budget(s) repris, %2$d non repris (plafond de section dépassé)</string>
 </resources>

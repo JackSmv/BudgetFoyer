@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.foyer.budget.BudgetApplication
 import java.util.concurrent.TimeUnit
 
@@ -18,20 +19,32 @@ import java.util.concurrent.TimeUnit
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val repo = (applicationContext as BudgetApplication).repository
+        // Requested after a local change: several changes in a row each queue a run, one after the other.
+        // The first run sends everything; the following ones find nothing left and stop without a network call.
+        if (inputData.getBoolean(KEY_PENDING_ONLY, false) && !repo.sync.hasPending()) return Result.success()
         return when (repo.sync.sync()) {
             is SyncResult.Success, SyncResult.NotConfigured -> Result.success()
             is SyncResult.Failure -> if (runAttemptCount < 8) Result.retry() else Result.failure()
         }
+    }
+
+    companion object {
+        /** Run only if changes are waiting to be sent (sync requested after a local change). */
+        const val KEY_PENDING_ONLY = "pending_only"
     }
 }
 
 object SyncScheduler {
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** Requests a quick sync (groups entries made within a few seconds). */
-    fun requestSync(context: Context, delaySeconds: Long = 3) {
+    /**
+     * Requests a quick sync (groups entries made within a few seconds).
+     * [pendingOnly]: after a local change, skip the run when an earlier one already sent everything.
+     */
+    fun requestSync(context: Context, delaySeconds: Long = 3, pendingOnly: Boolean = delaySeconds > 0) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(online)
+            .setInputData(workDataOf(SyncWorker.KEY_PENDING_ONLY to pendingOnly))
             .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()

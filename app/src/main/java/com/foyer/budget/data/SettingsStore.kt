@@ -124,17 +124,18 @@ class SettingsStore(context: Context) {
         prefs.getString(key, null)?.let { runCatching { BudgetSort.valueOf(it) }.getOrNull() }
 
     private val _budgetSort = MutableStateFlow(
-        CategoryKind.expenseKinds.associateWith { kind ->
-            // Before one order per kind, a single order applied to both: it is their starting value.
-            readSort("${KEY_BUDGET_SORT}_${kind.name}") ?: readSort(KEY_BUDGET_SORT) ?: BudgetSort.ALPHABETICAL
+        BudgetSection.entries.associateWith { section ->
+            // Before one order per section, a single order applied to all: it is their starting value.
+            // FIXED / VARIABLE keep the keys of the former per-kind orders (same names).
+            readSort("${KEY_BUDGET_SORT}_${section.name}") ?: readSort(KEY_BUDGET_SORT) ?: BudgetSort.ALPHABETICAL
         }
     )
-    /** Order of the allocated budgets in Budgets, for fixed and for variable expenses. Local to this phone. */
-    val budgetSort: StateFlow<Map<CategoryKind, BudgetSort>> = _budgetSort.asStateFlow()
+    /** Order of the allocated budgets in each section of Budgets. Local to this phone. */
+    val budgetSort: StateFlow<Map<BudgetSection, BudgetSort>> = _budgetSort.asStateFlow()
 
-    fun setBudgetSort(kind: CategoryKind, sort: BudgetSort) {
-        prefs.edit { putString("${KEY_BUDGET_SORT}_${kind.name}", sort.name) }
-        _budgetSort.value = _budgetSort.value + (kind to sort)
+    fun setBudgetSort(section: BudgetSection, sort: BudgetSort) {
+        prefs.edit { putString("${KEY_BUDGET_SORT}_${section.name}", sort.name) }
+        _budgetSort.value = _budgetSort.value + (section to sort)
     }
 
     private val _reminders = MutableStateFlow(
