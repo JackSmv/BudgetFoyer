@@ -408,4 +408,9 @@
     <string name="sort_due_date">Fe-potoana</string>
     <string name="sort_due_date_desc">Ny fe-potoana akaiky indrindra aloha (izay tsy misy any aoriana)</string>
     <string name="next_due_date">Fe-potoana manaraka: %1$s</string>
+    <string name="choose_month">Safidio ny volana</string>
+    <string name="this_month">Volana ankehitriny</string>
+    <string name="previous_year">Taona teo aloha</string>
+    <string name="next_year">Taona manaraka</string>
+    <string name="total_budgeted_excludes_consumed">Tsy tafiditra ny %1$s efa lany mialoha (efa nesorina tamin\'ny vola niditra)</string>
 </resources>

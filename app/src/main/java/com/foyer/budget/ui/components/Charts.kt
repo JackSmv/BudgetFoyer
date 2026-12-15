@@ -159,7 +159,7 @@ fun PercentBarRow(
                 textAlign = TextAlign.End,
             )
             Text(
-                formatMoney(value),
+                money(value),
                 Modifier.width(112.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

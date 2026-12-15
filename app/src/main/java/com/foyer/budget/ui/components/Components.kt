@@ -146,13 +146,23 @@ fun MonthSelector(month: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mod
         IconButton(onClick = { onChange(month.minusMonths(1)) }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.previous_month), tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
-        Text(
-            month.label(),
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        // Tapping the month name opens a grid to jump to any month; the arrows still step one month.
+        var picking by remember { mutableStateOf(false) }
+        Row(
+            Modifier.weight(1f).clip(CircleShape).clickable { picking = true }.padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                month.label(),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Icon(Icons.Outlined.ArrowDropDown, stringResource(R.string.choose_month), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        if (picking) {
+            MonthPickerDialog(month, onPick = { picking = false; onChange(it) }, onDismiss = { picking = false })
+        }
         IconButton(onClick = { onChange(month.plusMonths(1)) }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next_month), tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
@@ -238,7 +248,7 @@ fun TransactionRow(item: TransactionDetails, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(8.dp))
         Text(
-            (if (isIncome) "+" else "−") + formatMoney(t.amountCents),
+            (if (isIncome) "+" else "−") + money(t.amountCents),
             color = when {
                 t.draft -> MaterialTheme.colorScheme.onSurfaceVariant
                 item.fromSavingsBudget -> SavingsColor
@@ -268,7 +278,7 @@ fun EmptyState(text: String, modifier: Modifier = Modifier) {
 fun AmountLine(label: String, cents: Long, color: Color = Color.Unspecified, bold: Boolean = false, signed: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = if (bold) FontWeight.SemiBold else null)
-        Text(formatMoney(cents, signed), style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium)
+        Text(money(cents, signed), style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium)
     }
 }
 

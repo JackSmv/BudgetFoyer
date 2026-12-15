@@ -409,4 +409,9 @@
     <string name="sort_due_date">Due date</string>
     <string name="sort_due_date_desc">Nearest due date first (none at the end)</string>
     <string name="next_due_date">Next due date: %1$s</string>
+    <string name="choose_month">Choose the month</string>
+    <string name="this_month">Current month</string>
+    <string name="previous_year">Previous year</string>
+    <string name="next_year">Next year</string>
+    <string name="total_budgeted_excludes_consumed">Excludes %1$s already consumed (already deducted from income)</string>
 </resources>

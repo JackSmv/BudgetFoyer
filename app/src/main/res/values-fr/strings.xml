@@ -408,4 +408,9 @@
     <string name="sort_due_date">Échéance</string>
     <string name="sort_due_date_desc">Date d\'échéance la plus proche en premier (sans échéance à la fin)</string>
     <string name="next_due_date">Prochaine échéance : %1$s</string>
+    <string name="choose_month">Choisir le mois</string>
+    <string name="this_month">Mois en cours</string>
+    <string name="previous_year">Année précédente</string>
+    <string name="next_year">Année suivante</string>
+    <string name="total_budgeted_excludes_consumed">Hors %1$s déjà consommé (déjà déduit des revenus)</string>
 </resources>
