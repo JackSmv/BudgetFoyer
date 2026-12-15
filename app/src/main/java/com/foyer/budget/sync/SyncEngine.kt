@@ -5,6 +5,9 @@ import com.foyer.budget.R
 import androidx.room.withTransaction
 import com.foyer.budget.data.AppDatabase
 import com.foyer.budget.data.Budget
+import com.foyer.budget.data.BudgetSection
+import com.foyer.budget.data.CapMode
+import com.foyer.budget.data.SectionCap
 import com.foyer.budget.data.Category
 import com.foyer.budget.data.CategoryKind
 import com.foyer.budget.data.Member
@@ -35,6 +38,7 @@ object SyncTables {
     const val MEMBERS = "membres"
     const val TRANSACTIONS = "operations"
     const val BUDGETS = "budgets"
+    const val SECTION_CAPS = "plafonds_sections"
 
     const val UPSERT = "upsert"
     const val DELETE = "delete"
@@ -75,10 +79,14 @@ class SyncEngine(
     private val memberDao = db.memberDao()
     private val transactionDao = db.transactionDao()
     private val budgetDao = db.budgetDao()
+    private val capDao = db.sectionCapDao()
 
     private val _status = MutableStateFlow(SyncStatus(lastSyncAt = settings.lastSyncAt))
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
     val pendingCount: Flow<Int> = outbox.observeCount()
+
+    /** Is there anything waiting to be sent? */
+    suspend fun hasPending(): Boolean = outbox.all().isNotEmpty()
 
     suspend fun sync(): SyncResult = mutex.withLock {
         withContext(Dispatchers.IO) {
@@ -103,9 +111,12 @@ class SyncEngine(
                 }
 
                 // Sent successfully: only remove entries that were not modified in the meantime.
-                pending.forEach { outbox.remove(it.entity, it.uid, it.queuedAt) }
+                // A script not yet redeployed ignores the tabs it does not know (it returns no rows for them):
+                // those changes stay queued until the new script is deployed.
+                val rows = response.optJSONObject("rows") ?: JSONObject()
+                pending.filter { rows.has(it.entity) }.forEach { outbox.remove(it.entity, it.uid, it.queuedAt) }
                 applyAcks(response.optJSONObject("acks"))
-                val received = applyRemote(response.optJSONObject("rows") ?: JSONObject())
+                val received = applyRemote(rows)
 
                 settings.lastRev = response.getLong("rev")
                 // Only the new script version returns "acks" and revisions.
@@ -140,6 +151,7 @@ class SyncEngine(
                     add(OutboxEntry(SyncTables.BUDGETS, SyncTables.budgetUid(it, b.yearMonth), SyncTables.UPSERT, now))
                 }
             }
+            capDao.all().forEach { add(OutboxEntry(SyncTables.SECTION_CAPS, it.uid, SyncTables.UPSERT, now)) }
         }.filterNot { outbox.isPending(it.entity, it.uid) }
         outbox.upsertAll(entries)
     }
@@ -156,6 +168,7 @@ class SyncEngine(
             SyncTables.CATEGORIES -> categoryDao.categoryByUid(e.uid)?.let { c ->
                 c.updatedAt to JSONObject()
                     .put("nom", c.name).put("type", c.kind.name).put("couleur", c.colorArgb).put("ordre", c.position).put("icone", c.icon)
+                    .put("epargne", c.isSavings)
             }
             SyncTables.SUBS -> categoryDao.subByUid(e.uid)?.let { s ->
                 val cat = categoryDao.categoryById(s.categoryId)
@@ -201,6 +214,15 @@ class SyncEngine(
                         .put("conflit_details", b.conflictDetails ?: "")
                 }
             }
+            SyncTables.SECTION_CAPS -> {
+                val (section, month) = splitCapUid(e.uid) ?: return null
+                capDao.get(month, section)?.let { c ->
+                    c.updatedAt to JSONObject()
+                        .put("mois", month).put("section", section.name).put("mode", c.mode.name)
+                        .put("montant", c.amountCents?.let(::centsToUnits) ?: "")
+                        .put("pourcentage", c.percent ?: "")
+                }
+            }
             else -> null
         } ?: return null // the row no longer exists: a deletion will follow
         return change.put("op", SyncTables.UPSERT).put("updatedAt", updatedAt).put("baseRev", baseRev).put("data", data)
@@ -216,6 +238,7 @@ class SyncEngine(
         rows.forEachRow(SyncTables.MEMBERS) { if (applyMember(it)) count++ }
         rows.forEachRow(SyncTables.TRANSACTIONS) { if (applyTransaction(it)) count++ }
         rows.forEachRow(SyncTables.BUDGETS) { if (applyBudget(it)) count++ }
+        rows.forEachRow(SyncTables.SECTION_CAPS) { if (applySectionCap(it)) count++ }
         count
     }
 
@@ -268,6 +291,8 @@ class SyncEngine(
             uid = r.uid, updatedAt = r.updatedAt, updatedBy = r.device,
             // Old sheet without an "icone" column: keep the local icon.
             icon = r.str("icone")?.takeIf { it.isNotBlank() } ?: local?.icon.orEmpty(),
+            // Sheet without an "epargne" column (old script): keep the local value.
+            isSavings = r.bool("epargne") ?: local?.isSavings ?: false,
         )
         if (local == null) categoryDao.insert(c) else categoryDao.update(c)
         return true
@@ -358,6 +383,30 @@ class SyncEngine(
         return true
     }
 
+    private suspend fun applySectionCap(r: Remote): Boolean {
+        val (section, month) = splitCapUid(r.uid) ?: return false
+        val local = capDao.get(month, section)
+        if (!shouldApply(SyncTables.SECTION_CAPS, r, local?.updatedAt)) return false
+        if (r.deleted) return local?.let { capDao.delete(month, section); true } ?: false
+        val mode = runCatching { CapMode.valueOf(r.str("mode") ?: "") }.getOrNull() ?: return false
+        val percent = r.json.opt("pourcentage").let { p ->
+            when (p) {
+                is Number -> p.toDouble()
+                is String -> p.replace(',', '.').trim().toDoubleOrNull()
+                else -> null
+            }
+        }
+        capDao.upsert(
+            SectionCap(
+                month, section, mode,
+                amountCents = unitsToCents(r.json.opt("montant")).takeIf { mode == CapMode.AMOUNT },
+                percent = percent.takeIf { mode == CapMode.PERCENT },
+                updatedAt = r.updatedAt, updatedBy = r.device,
+            )
+        )
+        return true
+    }
+
     private suspend fun JSONObject.forEachRow(table: String, block: suspend (Remote) -> Unit) {
         val arr = optJSONArray(table) ?: return
         for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { block(Remote(it)) }
@@ -375,6 +424,14 @@ class SyncEngine(
         fun splitBudgetUid(uid: String): Pair<String, String>? {
             val i = uid.lastIndexOf('_')
             return if (i <= 0 || i == uid.length - 1) null else uid.substring(0, i) to uid.substring(i + 1)
+        }
+
+        /** "FIXED_2026-12" -> (FIXED, "2026-12"). */
+        fun splitCapUid(uid: String): Pair<BudgetSection, String>? {
+            val i = uid.indexOf('_')
+            if (i <= 0 || i == uid.length - 1) return null
+            val section = runCatching { BudgetSection.valueOf(uid.substring(0, i)) }.getOrNull() ?: return null
+            return section to uid.substring(i + 1)
         }
 
         fun centsToUnits(cents: Long): Double = BigDecimal(cents).movePointLeft(2).toDouble()

@@ -29,7 +29,16 @@ data class SubLine(
     val budget: Budget? = null,
     /** Part of [spentCents] marked "already consumed" (paid with the previous month's salary). */
     val preConsumedCents: Long = 0,
+    /**
+     * Budgeted savings: operations of the month on it (spending from the fund). Not in [spentCents],
+     * which is the allocation; they tell whether a due payment on the fund was made.
+     */
+    val fundSpentCents: Long = 0,
 ) {
+    /** Left to pay before the due date: savings are paid by their operations, other budgets by their spending. */
+    val dueRemainingCents: Long
+        get() = (budgetCents ?: 0) - if (sub?.isSavings == true && budgetCents != null) fundSpentCents else spentCents
+
     /**
      * Budget already paid before the month ("already consumed", capped at the budget): it is
      * deducted from the income, so it must not be counted again in the total budgeted.
@@ -52,8 +61,8 @@ data class CategoryLine(
     val icon: String get() = category?.icon.orEmpty()
     val totalCents: Long = subs.sumOf { it.spentCents }
     val budgetCents: Long? = subs.mapNotNull { it.budgetCents }.takeIf { it.isNotEmpty() }?.sum()
-    /** Nearest due date among its sub-categories' budgets (null: none). */
-    val earliestDueDate: java.time.LocalDate? = subs.mapNotNull { it.budget?.dueDate }.minOrNull()
+    /** Nearest due date among its sub-categories' budgets still to pay (null: none). */
+    val earliestDueDate: java.time.LocalDate? = subs.filter { it.dueRemainingCents > 0 }.mapNotNull { it.budget?.dueDate }.minOrNull()
     /** Spending of the sub-categories that have a budget (to compare with [budgetCents]). */
     val budgetedSpentCents: Long = subs.filter { it.budgetCents != null }.sumOf { it.spentCents }
 }
@@ -102,6 +111,7 @@ fun buildMonthSummary(
     val budgetRows = budgets.associateBy { it.subCategoryId }
     val bySub = HashMap<Long, Long>()
     val preConsumedBySub = HashMap<Long, Long>()
+    val fundSpentBySub = HashMap<Long, Long>()
     val byCategoryOnly = HashMap<Long, Long>()
     var uncategorizedExpense = 0L
     var uncategorizedIncome = 0L
@@ -119,7 +129,10 @@ fun buildMonthSummary(
     for (d in transactions) {
         val t = d.transaction
         // Spending from budgeted savings: deducted from the savings, not from the month balance or expenses.
-        if (t.type == TransactionType.EXPENSE && t.subCategoryId in budgetedFunds) continue
+        if (t.type == TransactionType.EXPENSE && t.subCategoryId in budgetedFunds) {
+            fundSpentBySub.merge(t.subCategoryId!!, t.amountCents, Long::plus)
+            continue
+        }
         if (t.type == TransactionType.INCOME) income += t.amountCents else expense += t.amountCents
         if (t.preConsumed && t.type == TransactionType.EXPENSE) {
             preConsumed += t.amountCents
@@ -138,7 +151,7 @@ fun buildMonthSummary(
     fun linesFor(kinds: List<CategoryKind>, uncategorized: Long): List<CategoryLine> {
         val lines = catalog.categories.filter { it.kind in kinds }.map { c ->
             val subs = catalog.subsOf(c.id).map { s ->
-                SubLine(s, s.name, bySub[s.id] ?: 0, budgetBySub[s.id], budgetRows[s.id], preConsumedBySub[s.id] ?: 0)
+                SubLine(s, s.name, bySub[s.id] ?: 0, budgetBySub[s.id], budgetRows[s.id], preConsumedBySub[s.id] ?: 0, fundSpentBySub[s.id] ?: 0)
             }.toMutableList()
             byCategoryOnly[c.id]?.let { subs += SubLine(null, L10n.string(R.string.unspecified), it, null) }
             CategoryLine(c, c.name, c.colorArgb, c.kind, subs)

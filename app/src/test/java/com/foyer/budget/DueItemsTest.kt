@@ -38,12 +38,14 @@ class DueItemsTest {
                 row("Payé", today.plusDays(1), 100_000, 100_000),
                 row("Ancien", today.minusDays(8), 100_000, 0),
                 row("Épargne passée", today.minusDays(1), 50_000, 0, savings = true),
-                row("Épargne à venir", today.plusDays(2), 50_000, 50_000, savings = true),
+                row("Épargne à venir", today.plusDays(2), 50_000, 20_000, savings = true),
+                // A savings instalment fully paid by an operation on the fund is settled.
+                row("Échéance payée", today.plusDays(1), 673_000, 673_000, savings = true),
             ),
             today,
         )
-        // Savings: spending from the fund does not pay the allocation, it stays due until its date.
+        // Savings stay due until their date, minus the operations already made on them.
         assertEquals(listOf("Épargne à venir"), items.map { it.name })
-        assertEquals(50_000L, items[0].remainingCents)
+        assertEquals(30_000L, items[0].remainingCents)
     }
 }

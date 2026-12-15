@@ -274,4 +274,24 @@ test('existing household: a key written in the code is kept and wins', () => {
   assert.strictEqual(app.post({ ...A, key: 'my-own-key', since: 0, changes: [] }).ok, true);
 });
 
+test('section caps and savings categories are synced', () => {
+  const app = fresh();
+  const cap = { table: 'plafonds_sections', uid: 'FIXED_2026-12', op: 'upsert', updatedAt: 1000,
+    data: { mois: '2026-12', section: 'FIXED', mode: 'PERCENT', montant: '', pourcentage: 40 } };
+  const cat = { table: 'categories', uid: 'c1', op: 'upsert', updatedAt: 1000,
+    data: { nom: 'Épargne', type: 'FIXED', couleur: 1, ordre: 0, icone: 'savings', epargne: true } };
+  assert.strictEqual(app.post({ ...A, since: 0, changes: [cap, cat] }).applied, 2);
+  const r = app.post({ ...B, since: 0, changes: [] });
+  const row = r.rows.plafonds_sections[0];
+  assert.strictEqual(row.uid, 'FIXED_2026-12');
+  assert.strictEqual(row.mois, '2026-12');
+  assert.strictEqual(row.mode, 'PERCENT');
+  assert.strictEqual(Number(row.pourcentage), 40);
+  assert.strictEqual(r.rows.categories[0].epargne, true);
+  // Removed on device B: deleted for device A too.
+  app.post({ ...B, since: r.rev, changes: [{ table: 'plafonds_sections', uid: 'FIXED_2026-12', op: 'delete', updatedAt: 2000 }] });
+  const back = app.post({ ...A, since: 2, changes: [] }).rows.plafonds_sections[0];
+  assert.strictEqual(back.supprime, true);
+});
+
 console.log(`${n} tests passed`);

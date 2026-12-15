@@ -19,7 +19,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import com.foyer.budget.data.BudgetFocus
 import com.foyer.budget.data.BudgetSort
-import com.foyer.budget.data.CategoryKind
+import com.foyer.budget.data.BudgetSection
+import com.foyer.budget.data.CapMode
+import com.foyer.budget.data.CopyResult
+import com.foyer.budget.data.SectionCap
 import com.foyer.budget.data.ReminderSettings
 import java.time.LocalDate
 import java.time.YearMonth
@@ -28,16 +31,21 @@ data class BudgetsUiState(
     val summary: MonthSummary = MonthSummary(YearMonth.now()),
     /** Previous month's limits, per sub-category. */
     val previous: Map<Long, Long> = emptyMap(),
+    /** Caps of the sections for the displayed month. */
+    val caps: Map<BudgetSection, SectionCap> = emptyMap(),
 ) {
     val month get() = summary.month
+
+    /** Cap of [section] in cents for the displayed month (null: no cap). */
+    fun capCents(section: BudgetSection): Long? = caps[section]?.capCents(summary.incomeCents)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BudgetsViewModel(private val repo: BudgetRepository) : ViewModel() {
 
     val uiState: StateFlow<BudgetsUiState> = repo.selectedMonth.flatMapLatest { m ->
-        combine(repo.monthSummary(m), repo.budgets(m.minusMonths(1))) { s, prev ->
-            BudgetsUiState(s, prev.associate { it.subCategoryId to it.limitCents })
+        combine(repo.monthSummary(m), repo.budgets(m.minusMonths(1)), repo.sectionCaps(m)) { s, prev, caps ->
+            BudgetsUiState(s, prev.associate { it.subCategoryId to it.limitCents }, caps.associateBy { it.section })
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetsUiState())
 
@@ -62,9 +70,15 @@ class BudgetsViewModel(private val repo: BudgetRepository) : ViewModel() {
     fun clearFocus() = repo.clearBudgetFocus()
 
     /** Order of the allocated budgets (local preference). */
-    val sort: StateFlow<Map<CategoryKind, BudgetSort>> = repo.settings.budgetSort
+    val sort: StateFlow<Map<BudgetSection, BudgetSort>> = repo.settings.budgetSort
 
-    fun setSort(kind: CategoryKind, sort: BudgetSort) = repo.settings.setBudgetSort(kind, sort)
+    fun setSort(section: BudgetSection, sort: BudgetSort) = repo.settings.setBudgetSort(section, sort)
+
+    fun setSectionCap(section: BudgetSection, mode: CapMode, amountCents: Long?, percent: Double?) = viewModelScope.launch {
+        repo.setSectionCap(month, section, mode, amountCents, percent)
+    }
+
+    fun removeSectionCap(section: BudgetSection) = viewModelScope.launch { repo.removeSectionCap(month, section) }
 
     /** Due-date reminders enabled and how many days ahead (to color the due dates). */
     val reminders: StateFlow<ReminderSettings> = repo.settings.reminders
@@ -104,15 +118,15 @@ class BudgetsViewModel(private val repo: BudgetRepository) : ViewModel() {
         )
     }
 
-    fun copyAll(onResult: (Int) -> Unit) = viewModelScope.launch {
-        onResult(repo.copyBudgetsFromPreviousMonth(month))
+    fun copyAll(onResult: (CopyResult) -> Unit) = viewModelScope.launch {
+        onResult(repo.copyBudgetsFromPreviousMonth(month, withCaps = true))
     }
 
-    fun copyCategory(categoryId: Long, onResult: (Int) -> Unit) = viewModelScope.launch {
+    fun copyCategory(categoryId: Long, onResult: (CopyResult) -> Unit) = viewModelScope.launch {
         onResult(repo.copyCategoryBudgets(categoryId, month))
     }
 
-    fun copySub(subCategoryId: Long, onResult: (Int) -> Unit) = viewModelScope.launch {
+    fun copySub(subCategoryId: Long, onResult: (CopyResult) -> Unit) = viewModelScope.launch {
         onResult(repo.copyBudgetsFromPreviousMonth(month) { it == subCategoryId })
     }
 }

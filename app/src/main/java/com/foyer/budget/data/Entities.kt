@@ -45,7 +45,57 @@ data class Category(
     @ColumnInfo(defaultValue = "") val icon: String = "",
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
     val updatedBy: String? = null,
-)
+    /**
+     * Savings category (expense kinds only): all its sub-categories are savings, and it is shown in the
+     * "Savings" section of Budgets instead of its fixed / variable section.
+     */
+    @ColumnInfo(defaultValue = "0") val isSavings: Boolean = false,
+) {
+    /** Section of Budgets the category belongs to (null: income). */
+    val section: BudgetSection?
+        get() = when {
+            kind == CategoryKind.INCOME -> null
+            isSavings -> BudgetSection.SAVINGS
+            kind == CategoryKind.FIXED -> BudgetSection.FIXED
+            else -> BudgetSection.VARIABLE
+        }
+}
+
+/** Expense sections of Budgets, in display order (just below the income). */
+enum class BudgetSection(@StringRes val labelRes: Int) {
+    SAVINGS(R.string.savings_plural),
+    FIXED(R.string.fixed_expenses),
+    VARIABLE(R.string.variable_expenses);
+
+    val label: String get() = L10n.string(labelRes)
+}
+
+/** How a section cap is entered: a fixed amount, or a percentage of the month's total income. */
+enum class CapMode { AMOUNT, PERCENT }
+
+/**
+ * Cap of a Budgets section for a month: the allocations (budgets) of the section must not add up to more.
+ * Either [amountCents] ([CapMode.AMOUNT]) or [percent] of the month's total income ([CapMode.PERCENT]).
+ */
+@Entity(tableName = "section_caps", primaryKeys = ["yearMonth", "section"])
+data class SectionCap(
+    val yearMonth: String,
+    val section: BudgetSection,
+    val mode: CapMode,
+    val amountCents: Long? = null,
+    val percent: Double? = null,
+    @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
+    val updatedBy: String? = null,
+) {
+    /** Cap in cents for a month whose total income is [incomeCents]. */
+    fun capCents(incomeCents: Long): Long = when (mode) {
+        CapMode.AMOUNT -> amountCents ?: 0
+        CapMode.PERCENT -> Math.round(incomeCents * (percent ?: 0.0) / 100.0)
+    }
+
+    /** Identifier shared with the sheet: "FIXED_2026-12". */
+    val uid: String get() = "${section.name}_$yearMonth"
+}
 
 /** Specific line item (e.g. "Loyer") attached to a category (e.g. "Logement & énergie"). */
 @Entity(
@@ -205,10 +255,10 @@ data class DueRow(
     val spentCents: Long,
 ) {
     /**
-     * Left to pay. A savings budget is allocated without an operation (nothing tells whether it was set aside):
-     * its whole limit stays due.
+     * Left to pay: the limit minus the month's operations on it. For savings too: an operation on the fund
+     * (e.g. the instalment itself, paid from the reserve) settles the due payment.
      */
-    val remainingCents: Long get() = budget.limitCents - if (isSavings) 0 else spentCents
+    val remainingCents: Long get() = budget.limitCents - spentCents
 }
 
 /** Allocations (amounts set aside) of a savings fund for a month. */

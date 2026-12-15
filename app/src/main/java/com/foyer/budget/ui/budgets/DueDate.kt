@@ -113,15 +113,18 @@ internal fun DueDateField(dueDate: LocalDate?, defaultDate: LocalDate, onChange:
 internal fun DueBadge(dueDate: LocalDate, remainingCents: Long, isSavings: Boolean, reminders: ReminderSettings) {
     val today = LocalDate.now()
     val days = ChronoUnit.DAYS.between(today, dueDate)
-    val paid = !isSavings && remainingCents <= 0
+    val paid = remainingCents <= 0
     val (color, text) = when {
         paid -> Positive to stringResource(R.string.due_paid, dueDate.shortLabel(withYear = false))
+        // Savings are set aside by their budget: past the date without an operation, nothing is late.
+        isSavings && days < 0 -> MaterialTheme.colorScheme.onSurfaceVariant to stringResource(R.string.due_on, dueDate.shortLabel(withYear = false))
         days < 0 -> Negative to stringResource(R.string.due_badge, dueDate.shortLabel(withYear = false), DueReminders.whenText(days))
         days <= reminders.daysBefore -> AccentDeep to stringResource(R.string.due_badge, dueDate.shortLabel(withYear = false), DueReminders.whenText(days))
         else -> MaterialTheme.colorScheme.onSurfaceVariant to stringResource(R.string.due_on, dueDate.shortLabel(withYear = false))
     }
     val icon = when {
         paid -> Icons.Outlined.TaskAlt
+        isSavings && days < 0 -> Icons.Outlined.Event
         days <= reminders.daysBefore -> Icons.Outlined.NotificationsActive
         else -> Icons.Outlined.Event
     }

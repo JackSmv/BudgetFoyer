@@ -258,7 +258,13 @@ private fun CategoryBlock(
             CategoryAvatar(category.name, category.colorArgb.toColor(), 36.dp, icon = category.icon)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(category.name, fontWeight = FontWeight.Medium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(category.name, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
+                    if (category.isSavings) {
+                        Spacer(Modifier.width(8.dp))
+                        SavingsTag()
+                    }
+                }
                 Text(stringResource(R.string.subcategories_n, subs.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (expanded && subs.size > 1) {
@@ -307,6 +313,7 @@ private fun CategoryDialog(
     var kind by remember { mutableStateOf(initial.kind) }
     var color by remember { mutableLongStateOf(initial.colorArgb) }
     var icon by remember { mutableStateOf(initial.icon) }
+    var isSavings by remember { mutableStateOf(initial.isSavings) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -324,6 +331,22 @@ private fun CategoryDialog(
                                 shape = SegmentedButtonDefaults.itemShape(i, 2),
                             ) { Text(stringResource(if (k == CategoryKind.FIXED) R.string.fixed else R.string.variable)) }
                         }
+                    }
+                    // Savings category: its own section in Budgets, all its sub-categories are savings.
+                    Row(
+                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { isSavings = !isSavings },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = isSavings, onCheckedChange = { isSavings = it })
+                        Text(stringResource(R.string.is_savings), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        InfoHint(stringResource(R.string.category_savings_help), title = stringResource(R.string.savings))
+                    }
+                    if (isSavings && !initial.isSavings && initial.id != 0L) {
+                        Text(
+                            stringResource(R.string.category_savings_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
                 Text(stringResource(R.string.icon_label), style = MaterialTheme.typography.labelLarge)
@@ -378,7 +401,7 @@ private fun CategoryDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { onSave(initial.copy(name = name.trim(), kind = kind, colorArgb = color, icon = icon)) }) {
+            TextButton(enabled = name.isNotBlank(), onClick = { onSave(initial.copy(name = name.trim(), kind = kind, colorArgb = color, icon = icon, isSavings = isSavings && initial.kind != CategoryKind.INCOME)) }) {
                 Text(stringResource(R.string.save))
             }
         },
@@ -403,6 +426,8 @@ private fun SubCategoryDialog(
     var categoryId by remember { mutableLongStateOf(initial.categoryId) }
     var isSavings by remember { mutableStateOf(initial.isSavings) }
     val type = catalog.category(initial.categoryId)?.kind?.transactionType
+    // In a savings category every sub-category is savings: the box is ticked and locked.
+    val savingsCategory = catalog.category(categoryId)?.isSavings == true
     val options = catalog.categories.filter { it.kind.transactionType == type }.map { it.id to it.name }
 
     AlertDialog(
@@ -417,11 +442,11 @@ private fun SubCategoryDialog(
                         Modifier
                             .fillMaxWidth()
                             .clip(MaterialTheme.shapes.medium)
-                            .clickable { isSavings = !isSavings }
+                            .clickable(enabled = !savingsCategory) { isSavings = !isSavings }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(checked = isSavings, onCheckedChange = { isSavings = it })
+                        Checkbox(checked = isSavings || savingsCategory, onCheckedChange = { isSavings = it }, enabled = !savingsCategory)
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.is_savings), fontWeight = FontWeight.Medium)
                             InfoHint(
@@ -429,6 +454,13 @@ private fun SubCategoryDialog(
                                 title = stringResource(R.string.savings),
                             )
                         }
+                    }
+                    if (savingsCategory) {
+                        Text(
+                            stringResource(R.string.sub_savings_forced, catalog.category(categoryId)?.name.orEmpty()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 if (onDelete != null) {
@@ -440,7 +472,7 @@ private fun SubCategoryDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { onSave(initial.copy(name = name.trim(), categoryId = categoryId, isSavings = isSavings && type == TransactionType.EXPENSE)) }) {
+            TextButton(enabled = name.isNotBlank(), onClick = { onSave(initial.copy(name = name.trim(), categoryId = categoryId, isSavings = (isSavings || savingsCategory) && type == TransactionType.EXPENSE)) }) {
                 Text(stringResource(R.string.save))
             }
         },

@@ -414,4 +414,25 @@
     <string name="previous_year">Previous year</string>
     <string name="next_year">Next year</string>
     <string name="total_budgeted_excludes_consumed">Excludes %1$s already consumed (already deducted from income)</string>
+    <string name="category_savings_help">A savings category has its own section in Budgets, just below the income, and all its items become savings: their budget is set aside, and spending on them is taken from the savings.</string>
+    <string name="category_savings_warning">All the items of this category will become savings.</string>
+    <string name="sub_savings_forced">Always savings: the category “%1$s” is a savings category.</string>
+    <string name="section_cap">Cap</string>
+    <string name="section_cap_of">Cap of “%1$s”</string>
+    <string name="section_cap_help">The budgets of this section cannot add up to more than this cap.</string>
+    <string name="cap_fixed_amount">Fixed amount</string>
+    <string name="cap_percent_of_income">Percentage of the total income</string>
+    <string name="cap_amount">Cap amount</string>
+    <string name="cap_percentage">Percentage of the income</string>
+    <string name="cap_income_base">Total income of the month: %1$s</string>
+    <string name="cap_no_income_yet">No income entered for this month yet: the cap is 0 until the income is entered.</string>
+    <string name="cap_percent_max">The percentage cannot exceed 100 %.</string>
+    <string name="cap_result">Cap: %1$s</string>
+    <string name="cap_already_allocated">Already allocated in this section: %1$s</string>
+    <string name="cap_below_allocated">The cap cannot be lower than what is already allocated: lower some budgets first.</string>
+    <string name="cap_percent_short">Cap %1$s %%</string>
+    <string name="section_over_cap">Allocations exceed the cap by %1$s (the income went down).</string>
+    <string name="cap_available_in_section">Maximum for this budget (cap of “%2$s”): %1$s</string>
+    <string name="cap_exceeded_in_section">Over the cap of “%1$s”: %2$s maximum for this budget.</string>
+    <string name="budgets_copied_some_skipped">%1$d budget(s) copied, %2$d not copied (section cap exceeded)</string>
 </resources>
