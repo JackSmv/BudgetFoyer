@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +49,15 @@ import com.foyer.budget.ui.theme.Positive
 private const val HIDDEN_AMOUNT = "••••••"
 
 /** [cents] formatted, or a placeholder when [hidden]. */
-fun maskedMoney(cents: Long, hidden: Boolean): String = if (hidden) HIDDEN_AMOUNT else formatMoney(cents)
+fun maskedMoney(cents: Long, hidden: Boolean, signed: Boolean = false): String =
+    if (hidden) HIDDEN_AMOUNT else formatMoney(cents, signed)
+
+/** True while the user hides the amounts of the page (Home eye button): every amount below is masked. */
+val LocalAmountsHidden = compositionLocalOf { false }
+
+/** [formatMoney], masked when [LocalAmountsHidden] is set. */
+@Composable
+fun money(cents: Long, signed: Boolean = false): String = maskedMoney(cents, LocalAmountsHidden.current, signed)
 
 /**
  * Large blue gradient card with the balance, income, expenses and "already consumed".
@@ -59,7 +68,7 @@ fun HeroSummaryCard(
     s: MonthSummary,
     modifier: Modifier = Modifier,
     savings: SavingsOverview? = null,
-    hidden: Boolean = false,
+    hidden: Boolean = LocalAmountsHidden.current,
     onToggleHidden: (() -> Unit)? = null,
 ) {
     Box(
@@ -161,9 +170,9 @@ fun BudgetOverviewCard(s: MonthSummary, onOpen: (() -> Unit)? = null) {
         }
         val ratio = s.budgetedSpentCents.toFloat() / s.totalBudgetCents
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(formatMoney(s.budgetedSpentCents), style = MaterialTheme.typography.titleLarge)
+            Text(money(s.budgetedSpentCents), style = MaterialTheme.typography.titleLarge)
             Text(
-                "  / " + formatMoney(s.totalBudgetCents),
+                "  / " + money(s.totalBudgetCents),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -175,6 +184,15 @@ fun BudgetOverviewCard(s: MonthSummary, onOpen: (() -> Unit)? = null) {
         Spacer(Modifier.height(12.dp))
         AmountLine(stringResource(R.string.net_available_income), s.netAvailableCents)
         AmountLine(stringResource(R.string.total_budgeted), s.totalBudgetCents)
+        if (s.preConsumedBudgetCents > 0) {
+            // Budgets paid before the month are already deducted from the income above.
+            Text(
+                stringResource(R.string.total_budgeted_excludes_consumed, money(s.preConsumedBudgetCents)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 3.dp),
+            )
+        }
         AmountLine(
             stringResource(if (s.leftToBudgetCents >= 0) R.string.left_to_allocate else R.string.budgets_over_income),
             s.leftToBudgetCents,

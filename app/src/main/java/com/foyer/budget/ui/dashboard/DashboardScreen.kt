@@ -23,6 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.foyer.budget.ui.components.LocalAmountsHidden
+import com.foyer.budget.ui.components.money
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
@@ -74,9 +77,11 @@ fun DashboardScreen(
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.app_name), stringResource(R.string.dashboard))
+        // The eye button of the top card masks every amount of the page, down to the last operations.
+        CompositionLocalProvider(LocalAmountsHidden provides hideAmounts) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item { MonthSelector(s.month, viewModel::selectMonth) }
-            item { HeroSummaryCard(s, savings = savings, hidden = hideAmounts, onToggleHidden = viewModel::toggleHideAmounts) }
+            item { HeroSummaryCard(s, savings = savings, onToggleHidden = viewModel::toggleHideAmounts) }
             item { BudgetOverviewCard(s, onOpenBudgets) }
             item { FixedVariableCard(s) }
             item { CategoryShareCard(s) }
@@ -98,6 +103,7 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -124,7 +130,7 @@ private fun KindStat(label: String, value: Long, total: Long, color: androidx.co
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(stringResource(R.string.percent_value, percent(value, total)), style = MaterialTheme.typography.titleLarge)
-        Text(formatMoney(value), style = MaterialTheme.typography.bodySmall)
+        Text(money(value), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -151,7 +157,7 @@ private fun CategoryShareCard(s: MonthSummary) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         // The legend already gives each share: the center shows the amount behind it.
-                        val amount = formatMoney(sel?.totalCents ?: s.expenseCents)
+                        val amount = money(sel?.totalCents ?: s.expenseCents)
                         Text(
                             amount,
                             style = if (amount.length > 11) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,

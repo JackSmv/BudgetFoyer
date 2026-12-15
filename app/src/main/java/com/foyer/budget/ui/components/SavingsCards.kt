@@ -55,7 +55,7 @@ val SavingsSpentColor = Color(0xFFD9822B)
  * at the end of the displayed month. Funds are not added together.
  */
 @Composable
-fun HeroSavingsBlock(savings: SavingsOverview, month: YearMonth, hidden: Boolean = false) {
+fun HeroSavingsBlock(savings: SavingsOverview, month: YearMonth, hidden: Boolean = LocalAmountsHidden.current) {
     if (!savings.isEnabled) return
     Column(
         Modifier
