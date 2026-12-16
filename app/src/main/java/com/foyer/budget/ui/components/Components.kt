@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
@@ -70,7 +71,17 @@ fun SettingsAction() {
     IconButton(onClick = open) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) }
 }
 
-/** Large screen title with actions on the right (and the Settings button). */
+/** "Open projects" action, provided by navigation to every main screen. */
+val LocalOpenProjects = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Projects button shown at the top of each main page. */
+@Composable
+fun ProjectsAction() {
+    val open = LocalOpenProjects.current ?: return
+    IconButton(onClick = open) { Icon(Icons.Outlined.Flag, stringResource(R.string.projects)) }
+}
+
+/** Large screen title with actions on the right (and the Projects, due dates and Settings buttons). */
 @Composable
 fun ScreenHeader(
     title: String,
@@ -93,6 +104,7 @@ fun ScreenHeader(
             }
         }
         actions()
+        ProjectsAction()
         com.foyer.budget.ui.due.DueBellAction()
         SettingsAction()
     }

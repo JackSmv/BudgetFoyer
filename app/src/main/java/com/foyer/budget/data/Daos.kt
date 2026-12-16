@@ -304,3 +304,39 @@ interface SectionCapDao {
     @Query("DELETE FROM section_caps WHERE yearMonth = :month AND section = :section")
     suspend fun delete(month: String, section: BudgetSection)
 }
+
+@Dao
+interface ProjectDao {
+    @Query("SELECT * FROM projects ORDER BY closed, name COLLATE NOCASE")
+    fun observeProjects(): Flow<List<Project>>
+
+    @Query("SELECT * FROM project_entries")
+    fun observeEntries(): Flow<List<ProjectEntry>>
+
+    /** Fundings taken from each savings fund, per month of their date (dates are stored as epoch days). */
+    @Query(
+        """
+        SELECT strftime('%Y-%m', e.date * 86400, 'unixepoch') AS month, e.savingsSubId AS fundId, SUM(e.amountCents) AS totalCents
+        FROM project_entries e
+        WHERE e.type = 'FUNDING' AND e.savingsSubId IS NOT NULL
+        GROUP BY month, e.savingsSubId
+        """
+    )
+    fun observeSavingsFundings(): Flow<List<ProjectFunding>>
+
+    @Query("SELECT * FROM projects") suspend fun allProjects(): List<Project>
+    @Query("SELECT * FROM project_entries") suspend fun allEntries(): List<ProjectEntry>
+    @Query("SELECT * FROM projects WHERE id = :id") suspend fun projectById(id: Long): Project?
+    @Query("SELECT * FROM projects WHERE uid = :uid") suspend fun projectByUid(uid: String): Project?
+    @Query("SELECT * FROM project_entries WHERE id = :id") suspend fun entryById(id: Long): ProjectEntry?
+    @Query("SELECT * FROM project_entries WHERE uid = :uid") suspend fun entryByUid(uid: String): ProjectEntry?
+    @Query("SELECT * FROM project_entries WHERE projectId = :projectId") suspend fun entriesOf(projectId: Long): List<ProjectEntry>
+    @Query("SELECT uid FROM project_entries WHERE savingsSubId = :subId") suspend fun entryUidsForFund(subId: Long): List<String>
+
+    @Insert suspend fun insert(project: Project): Long
+    @Update suspend fun update(project: Project)
+    @Delete suspend fun delete(project: Project)
+
+    @Upsert suspend fun upsert(entry: ProjectEntry): Long
+    @Query("DELETE FROM project_entries WHERE id = :id") suspend fun deleteEntry(id: Long)
+}

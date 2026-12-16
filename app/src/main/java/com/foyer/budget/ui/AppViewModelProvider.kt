@@ -11,6 +11,7 @@ import com.foyer.budget.ui.budgets.BudgetsViewModel
 import com.foyer.budget.ui.dashboard.DashboardViewModel
 import com.foyer.budget.ui.due.DueViewModel
 import com.foyer.budget.ui.history.HistoryViewModel
+import com.foyer.budget.ui.projects.ProjectsViewModel
 import com.foyer.budget.ui.settings.SettingsViewModel
 import com.foyer.budget.ui.transactions.EditTransactionViewModel
 import com.foyer.budget.ui.transactions.TransactionsViewModel
@@ -25,6 +26,7 @@ object AppViewModelProvider {
         initializer { HistoryViewModel(repository()) }
         initializer { AnalyticsViewModel(repository()) }
         initializer { SettingsViewModel(repository()) }
+        initializer { ProjectsViewModel(repository()) }
         initializer { DueViewModel(this[APPLICATION_KEY] as BudgetApplication) }
     }
 }

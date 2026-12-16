@@ -13,16 +13,19 @@ data class SavingsLine(val sub: SubCategory, val category: Category?, val index:
  *   entered on that sub-category): it is deducted from the month balance;
  * - **savings spending** is a transaction entered on a savings sub-category budgeted that month:
  *   it is deducted from the savings, not from the month balance;
+ * - a **project funding** taken from a fund is spending of that fund too (it never touches the month balance);
  * - the **balance** of a fund = its cumulative allocations − its cumulative spending.
  */
 data class SavingsOverview(
     val lines: List<SavingsLine> = emptyList(),
     /** Fund → (month → allocated amount). */
     private val allocated: Map<Long, Map<YearMonth, Long>> = emptyMap(),
-    /** Fund → (month → spent amount). */
+    /** Fund → (month → spent amount), project fundings included. */
     private val spent: Map<Long, Map<YearMonth, Long>> = emptyMap(),
-    /** Detail of savings spending (category / sub-category). */
+    /** Detail of savings spending (category / sub-category), project fundings excluded. */
     val spendingDetail: List<SavingsSpending> = emptyList(),
+    /** Amounts each fund gave to projects, per month (part of [spent]). */
+    val projectFundings: List<ProjectFunding> = emptyList(),
 ) {
     val isEnabled get() = lines.isNotEmpty()
 
@@ -50,7 +53,12 @@ data class SavingsOverview(
     }
 
     companion object {
-        fun build(catalog: Catalog, allocations: List<SavingsAllocation>, spending: List<SavingsSpending>): SavingsOverview {
+        fun build(
+            catalog: Catalog,
+            allocations: List<SavingsAllocation>,
+            spending: List<SavingsSpending>,
+            projectFundings: List<ProjectFunding> = emptyList(),
+        ): SavingsOverview {
             val lines = catalog.categories.flatMap { c ->
                 catalog.subsOf(c.id).mapIndexedNotNull { i, s -> if (s.isSavings) SavingsLine(s, c, i) else null }
             }
@@ -58,9 +66,11 @@ data class SavingsOverview(
             val alloc = allocations.filter { it.fundId in ids }.groupBy { it.fundId }
                 .mapValues { (_, v) -> v.groupBy { it.month.toYearMonth() }.mapValues { (_, m) -> m.sumOf { it.totalCents } } }
             // An unflagged fund keeps its past spending in the detail, but is no longer displayed.
-            val spentByFund = spending.groupBy { it.fundId }
-                .mapValues { (_, v) -> v.groupBy { it.month.toYearMonth() }.mapValues { (_, m) -> m.sumOf { it.totalCents } } }
-            return SavingsOverview(lines, alloc, spentByFund, spending.filter { it.fundId in ids })
+            val outflows = spending.map { Triple(it.fundId, it.month, it.totalCents) } +
+                projectFundings.map { Triple(it.fundId, it.month, it.totalCents) }
+            val spentByFund = outflows.groupBy { it.first }
+                .mapValues { (_, v) -> v.groupBy { it.second.toYearMonth() }.mapValues { (_, m) -> m.sumOf { it.third } } }
+            return SavingsOverview(lines, alloc, spentByFund, spending.filter { it.fundId in ids }, projectFundings.filter { it.fundId in ids })
         }
     }
 }

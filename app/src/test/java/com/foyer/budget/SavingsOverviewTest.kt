@@ -3,6 +3,7 @@ package com.foyer.budget
 import com.foyer.budget.data.Catalog
 import com.foyer.budget.data.Category
 import com.foyer.budget.data.CategoryKind
+import com.foyer.budget.data.ProjectFunding
 import com.foyer.budget.data.SavingsAllocation
 import com.foyer.budget.data.SavingsOverview
 import com.foyer.budget.data.SavingsSpending
@@ -71,5 +72,21 @@ class SavingsOverviewTest {
         val budgeted = buildMonthSummary(dec, ops, catalog, listOf(com.foyer.budget.data.Budget(1, "2026-12", 100_000_00)))
         assertEquals(150_000_00L, budgeted.expenseCents)
         assertEquals(850_000_00L, budgeted.balanceCents)
+    }
+
+    @Test fun projectFundingIsDeductedFromItsFundOnly() {
+        val withProject = SavingsOverview.build(
+            catalog,
+            allocations = listOf(SavingsAllocation("2026-11", 1, 150_000_00), SavingsAllocation("2026-12", 3, 20_000_00)),
+            spending = listOf(SavingsSpending("2026-12", 1, 11, 30, 30_000_00)),
+            projectFundings = listOf(ProjectFunding("2026-12", 1, 70_000_00)),
+        )
+        assertEquals(150_000_00L, withProject.balance(1, nov))
+        assertEquals(50_000_00L, withProject.balance(1, dec)) // 150 000 − 30 000 spent − 70 000 to the project
+        assertEquals(100_000_00L, withProject.spentIn(1, dec))
+        assertEquals(20_000_00L, withProject.balance(3, dec))
+        // The category detail keeps only the fund's own spending; project fundings are listed apart.
+        assertEquals(30_000_00L, withProject.spendingDetail.sumOf { it.totalCents })
+        assertEquals(70_000_00L, withProject.projectFundings.sumOf { it.totalCents })
     }
 }

@@ -147,7 +147,7 @@ class AnalyticsViewModel(private val repo: BudgetRepository) : ViewModel() {
         )
     }
 
-    /** A savings fund: allocated and spent over the period, balance, and the fund's spending (per category). */
+    /** A savings fund: allocated and spent over the period, balance, and the fund's spending (per category, plus projects). */
     private fun buildSavings(sel: Selection, cat: Catalog, sv: SavingsOverview): AnalyticsUiState {
         val fund = sv.line(sel.fundId) ?: sv.lines.firstOrNull()
             ?: return AnalyticsUiState(selection = sel, catalog = cat, savings = sv, title = L10n.string(R.string.savings_plural))
@@ -155,10 +155,15 @@ class AnalyticsViewModel(private val repo: BudgetRepository) : ViewModel() {
         val months = periodMonths(sel.period, fundMonths.firstOrNull(), fundMonths.lastOrNull())
         val range = months.firstOrNull()?.let { it..months.last() }
         val spending = sv.spendingDetail.filter { it.fundId == fund.id && range != null && it.month.toYearMonth() in range }
-        val breakdown = spending.groupBy { it.categoryId }.map { (catId, v) ->
+        val toProjects = sv.projectFundings.filter { it.fundId == fund.id && range != null && it.month.toYearMonth() in range }
+            .sumOf { it.totalCents }
+        val breakdown = (spending.groupBy { it.categoryId }.map { (catId, v) ->
             val c = cat.category(catId)
             BreakdownItem(c?.name ?: L10n.string(R.string.uncategorized), c?.colorArgb, v.sumOf { it.totalCents }, catId, null)
-        }.sortedByDescending { it.totalCents }
+        } + listOfNotNull(
+            // Money the fund gave to projects: one slice, outside the categories.
+            BreakdownItem(L10n.string(R.string.projects), ProjectsColorArgb, toProjects, null, null).takeIf { toProjects > 0 },
+        )).sortedByDescending { it.totalCents }
         return AnalyticsUiState(
             selection = sel.copy(fundId = fund.id),
             catalog = cat,
@@ -173,3 +178,6 @@ class AnalyticsViewModel(private val repo: BudgetRepository) : ViewModel() {
         )
     }
 }
+
+/** Color of the "Projects" slice in a fund's spending. */
+private const val ProjectsColorArgb = 0xFF7E6BA8
