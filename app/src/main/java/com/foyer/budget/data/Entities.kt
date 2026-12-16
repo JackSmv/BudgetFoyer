@@ -208,6 +208,58 @@ data class Budget(
 }
 
 /**
+ * Household project (building, wedding, trip…) with its own ledger: a target amount, fundings and expenses.
+ * Project expenses never count in the monthly budget; they are paid from the project's fundings.
+ */
+@Entity(tableName = "projects", indices = [Index(value = ["uid"], unique = true)])
+data class Project(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    /** Total amount the project needs. */
+    val targetCents: Long,
+    val note: String = "",
+    /** Finished project: shown apart, its ledger stays readable and editable. */
+    val closed: Boolean = false,
+    val uid: String = newUid(),
+    /** Icon key (see ProjectIcons); empty = default flag. */
+    @ColumnInfo(defaultValue = "") val icon: String = "",
+    val updatedAt: Long = 0,
+    val updatedBy: String? = null,
+)
+
+/** A project movement: money put into the project, or spent on it. */
+enum class ProjectEntryType { EXPENSE, FUNDING }
+
+@Entity(
+    tableName = "project_entries",
+    foreignKeys = [
+        ForeignKey(Project::class, ["id"], ["projectId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(SubCategory::class, ["id"], ["savingsSubId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("projectId"), Index("savingsSubId"), Index(value = ["uid"], unique = true)],
+)
+data class ProjectEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val projectId: Long,
+    val type: ProjectEntryType,
+    /** Always positive; the direction is given by [type]. */
+    val amountCents: Long,
+    val date: LocalDate,
+    /** What was bought, or a note on the funding. */
+    val label: String = "",
+    /**
+     * Funding taken from a savings fund (savings sub-category): it is deducted from that fund's balance.
+     * Null for an expense or a funding from another source.
+     */
+    val savingsSubId: Long? = null,
+    /** Name of the funding source: the fund's name when it was chosen, or a free text (loan, gift…). */
+    val sourceName: String = "",
+    val uid: String = newUid(),
+    val updatedAt: Long = 0,
+    val updatedBy: String? = null,
+)
+
+/**
  * Queue of local changes not yet sent to Google Sheets.
  * A single entry per modified row: the most recent one.
  */

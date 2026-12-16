@@ -12,6 +12,9 @@ import com.foyer.budget.data.Category
 import com.foyer.budget.data.CategoryKind
 import com.foyer.budget.data.Member
 import com.foyer.budget.data.OutboxEntry
+import com.foyer.budget.data.Project
+import com.foyer.budget.data.ProjectEntry
+import com.foyer.budget.data.ProjectEntryType
 import com.foyer.budget.data.SettingsStore
 import com.foyer.budget.data.SubCategory
 import com.foyer.budget.data.Transaction
@@ -39,6 +42,8 @@ object SyncTables {
     const val TRANSACTIONS = "operations"
     const val BUDGETS = "budgets"
     const val SECTION_CAPS = "plafonds_sections"
+    const val PROJECTS = "projets"
+    const val PROJECT_ENTRIES = "projets_mouvements"
 
     const val UPSERT = "upsert"
     const val DELETE = "delete"
@@ -80,6 +85,7 @@ class SyncEngine(
     private val transactionDao = db.transactionDao()
     private val budgetDao = db.budgetDao()
     private val capDao = db.sectionCapDao()
+    private val projectDao = db.projectDao()
 
     private val _status = MutableStateFlow(SyncStatus(lastSyncAt = settings.lastSyncAt))
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
@@ -152,6 +158,8 @@ class SyncEngine(
                 }
             }
             capDao.all().forEach { add(OutboxEntry(SyncTables.SECTION_CAPS, it.uid, SyncTables.UPSERT, now)) }
+            projectDao.allProjects().forEach { add(OutboxEntry(SyncTables.PROJECTS, it.uid, SyncTables.UPSERT, now)) }
+            projectDao.allEntries().forEach { add(OutboxEntry(SyncTables.PROJECT_ENTRIES, it.uid, SyncTables.UPSERT, now)) }
         }.filterNot { outbox.isPending(it.entity, it.uid) }
         outbox.upsertAll(entries)
     }
@@ -223,6 +231,20 @@ class SyncEngine(
                         .put("pourcentage", c.percent ?: "")
                 }
             }
+            SyncTables.PROJECTS -> projectDao.projectByUid(e.uid)?.let { p ->
+                p.updatedAt to JSONObject()
+                    .put("nom", p.name).put("objectif", centsToUnits(p.targetCents))
+                    .put("note", p.note).put("termine", p.closed).put("icone", p.icon)
+            }
+            SyncTables.PROJECT_ENTRIES -> projectDao.entryByUid(e.uid)?.let { x ->
+                val project = projectDao.projectById(x.projectId)
+                val fund = x.savingsSubId?.let { categoryDao.subById(it) }
+                x.updatedAt to JSONObject()
+                    .put("projet_uid", project?.uid ?: "").put("projet", project?.name ?: "")
+                    .put("type", x.type.name).put("date", x.date.toString())
+                    .put("montant", centsToUnits(x.amountCents)).put("libelle", x.label)
+                    .put("epargne_uid", fund?.uid ?: "").put("source", x.sourceName)
+            }
             else -> null
         } ?: return null // the row no longer exists: a deletion will follow
         return change.put("op", SyncTables.UPSERT).put("updatedAt", updatedAt).put("baseRev", baseRev).put("data", data)
@@ -239,6 +261,8 @@ class SyncEngine(
         rows.forEachRow(SyncTables.TRANSACTIONS) { if (applyTransaction(it)) count++ }
         rows.forEachRow(SyncTables.BUDGETS) { if (applyBudget(it)) count++ }
         rows.forEachRow(SyncTables.SECTION_CAPS) { if (applySectionCap(it)) count++ }
+        rows.forEachRow(SyncTables.PROJECTS) { if (applyProject(it)) count++ }
+        rows.forEachRow(SyncTables.PROJECT_ENTRIES) { if (applyProjectEntry(it)) count++ }
         count
     }
 
@@ -402,6 +426,42 @@ class SyncEngine(
                 amountCents = unitsToCents(r.json.opt("montant")).takeIf { mode == CapMode.AMOUNT },
                 percent = percent.takeIf { mode == CapMode.PERCENT },
                 updatedAt = r.updatedAt, updatedBy = r.device,
+            )
+        )
+        return true
+    }
+
+    private suspend fun applyProject(r: Remote): Boolean {
+        val local = projectDao.projectByUid(r.uid)
+        if (!shouldApply(SyncTables.PROJECTS, r, local?.updatedAt)) return false
+        if (r.deleted) return local?.let { projectDao.delete(it); true } ?: false
+        val p = Project(
+            id = local?.id ?: 0, name = r.str("nom") ?: return false,
+            targetCents = unitsToCents(r.json.opt("objectif")) ?: 0,
+            note = r.str("note") ?: "", closed = r.bool("termine") ?: false,
+            // Sheet without an "icone" column (old script): keep the local icon.
+            icon = if (r.json.has("icone")) r.str("icone").orEmpty() else local?.icon.orEmpty(),
+            uid = r.uid, updatedAt = r.updatedAt, updatedBy = r.device,
+        )
+        if (local == null) projectDao.insert(p) else projectDao.update(p)
+        return true
+    }
+
+    private suspend fun applyProjectEntry(r: Remote): Boolean {
+        val local = projectDao.entryByUid(r.uid)
+        if (!shouldApply(SyncTables.PROJECT_ENTRIES, r, local?.updatedAt)) return false
+        if (r.deleted) return local?.let { projectDao.deleteEntry(it.id); true } ?: false
+        val project = r.str("projet_uid")?.let { projectDao.projectByUid(it) } ?: return false
+        val type = runCatching { ProjectEntryType.valueOf(r.str("type") ?: "") }.getOrNull() ?: return false
+        val date = runCatching { LocalDate.parse(r.str("date")?.take(10)) }.getOrNull() ?: return false
+        projectDao.upsert(
+            ProjectEntry(
+                id = local?.id ?: 0, projectId = project.id, type = type,
+                amountCents = unitsToCents(r.json.opt("montant")) ?: return false,
+                date = date, label = r.str("libelle") ?: "",
+                savingsSubId = r.str("epargne_uid")?.let { categoryDao.subByUid(it)?.id }.takeIf { type == ProjectEntryType.FUNDING },
+                sourceName = r.str("source") ?: "",
+                uid = r.uid, updatedAt = r.updatedAt, updatedBy = r.device,
             )
         )
         return true

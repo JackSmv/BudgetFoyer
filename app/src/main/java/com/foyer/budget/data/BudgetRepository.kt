@@ -9,6 +9,8 @@ import com.foyer.budget.sync.SyncTables.BUDGETS
 import com.foyer.budget.sync.SyncTables.CATEGORIES
 import com.foyer.budget.sync.SyncTables.DELETE
 import com.foyer.budget.sync.SyncTables.MEMBERS
+import com.foyer.budget.sync.SyncTables.PROJECTS
+import com.foyer.budget.sync.SyncTables.PROJECT_ENTRIES
 import com.foyer.budget.sync.SyncTables.SECTION_CAPS
 import com.foyer.budget.sync.SyncTables.SUBS
 import com.foyer.budget.sync.SyncTables.TRANSACTIONS
@@ -87,6 +89,7 @@ class BudgetRepository(
     private val budgetDao = db.budgetDao()
     private val outbox = db.outboxDao()
     private val capDao = db.sectionCapDao()
+    private val projectDao = db.projectDao()
 
     // ---- Traceability and queue ----
     private fun now() = System.currentTimeMillis()
@@ -138,8 +141,11 @@ class BudgetRepository(
     suspend fun deleteCategory(category: Category) = change {
         // Transactions lose their category; sub-categories and their budgets are removed.
         val txUids = transactionDao.uidsForCategory(category.id)
-        categoryDao.subCategoriesOf(category.id).forEach { sub -> queueSubDeletion(sub) }
+        val subs = categoryDao.subCategoriesOf(category.id)
+        val fundingUids = subs.flatMap { projectDao.entryUidsForFund(it.id) }
+        subs.forEach { sub -> queueSubDeletion(sub) }
         categoryDao.delete(category)
+        queueAll(PROJECT_ENTRIES, fundingUids)
         queue(CATEGORIES, category.uid, DELETE)
         queueAll(TRANSACTIONS, txUids)
     }
@@ -162,9 +168,12 @@ class BudgetRepository(
 
     suspend fun deleteSubCategory(sub: SubCategory) = change {
         val txUids = transactionDao.uidsForSub(sub.id)
+        val fundingUids = projectDao.entryUidsForFund(sub.id)
         queueSubDeletion(sub)
         categoryDao.delete(sub)
         queueAll(TRANSACTIONS, txUids)
+        // Project fundings keep the fund's name as a plain source.
+        queueAll(PROJECT_ENTRIES, fundingUids)
     }
 
     private suspend fun queueSubDeletion(sub: SubCategory) {
@@ -198,7 +207,8 @@ class BudgetRepository(
     /** Savings (sub-categories flagged "savings"): allocations (budgets or transactions) and spending of each, per month. */
     val savings: Flow<SavingsOverview> = kotlinx.coroutines.flow.combine(
         catalog, transactionDao.observeSavingsAllocations(), transactionDao.observeSavingsSpending(),
-    ) { cat, alloc, spent -> SavingsOverview.build(cat, alloc, spent) }
+        projectDao.observeSavingsFundings(),
+    ) { cat, alloc, spent, projects -> SavingsOverview.build(cat, alloc, spent, projects) }
 
 
     suspend fun getTransaction(id: Long) = transactionDao.getById(id)
@@ -243,6 +253,45 @@ class BudgetRepository(
         if (spent < budget.limitCents * BudgetAlert.NEAR_THRESHOLD) return null
         val name = categoryDao.subById(subCategoryId)?.name ?: L10n.string(R.string.this_item)
         return BudgetAlert(name, month, budget.limitCents, spent)
+    }
+
+    // ---- Projects ----
+    /** Every project with its ledger (open projects first, then by name). */
+    val projects: Flow<List<ProjectSummary>> =
+        combine(projectDao.observeProjects(), projectDao.observeEntries(), ::buildProjectSummaries)
+
+    /** Creates or updates a project. Returns its id. */
+    suspend fun saveProject(project: Project): Long = change {
+        val p = project.copy(name = project.name.trim(), note = project.note.trim(), updatedAt = now(), updatedBy = device)
+        val id = if (p.id == 0L) projectDao.insert(p) else p.id.also { projectDao.update(p) }
+        queue(PROJECTS, p.uid)
+        id
+    }
+
+    /** Deletes a project and its whole ledger (savings fundings go back to their fund). */
+    suspend fun deleteProject(projectId: Long) = change {
+        val p = projectDao.projectById(projectId) ?: return@change
+        projectDao.entriesOf(p.id).forEach { queue(PROJECT_ENTRIES, it.uid, DELETE) }
+        projectDao.delete(p)
+        queue(PROJECTS, p.uid, DELETE)
+    }
+
+    suspend fun saveProjectEntry(entry: ProjectEntry) = change {
+        val e = entry.copy(
+            label = entry.label.trim(),
+            sourceName = entry.sourceName.trim(),
+            savingsSubId = entry.savingsSubId.takeIf { entry.type == ProjectEntryType.FUNDING },
+            updatedAt = now(), updatedBy = device,
+        )
+        projectDao.upsert(e)
+        queue(PROJECT_ENTRIES, e.uid)
+    }
+
+    suspend fun deleteProjectEntry(id: Long) = change {
+        projectDao.entryById(id)?.let { e ->
+            projectDao.deleteEntry(id)
+            queue(PROJECT_ENTRIES, e.uid, DELETE)
+        }
     }
 
     // ---- Month summary ----

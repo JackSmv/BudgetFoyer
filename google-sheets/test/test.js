@@ -294,4 +294,25 @@ test('section caps and savings categories are synced', () => {
   assert.strictEqual(back.supprime, true);
 });
 
+test('projects and their movements are synced', () => {
+  const app = fresh();
+  const project = { table: 'projets', uid: 'p1', op: 'upsert', updatedAt: 1000,
+    data: { nom: 'Maison', objectif: 10000000, note: '', termine: false, icone: 'construction' } };
+  const funding = { table: 'projets_mouvements', uid: 'm1', op: 'upsert', updatedAt: 1000,
+    data: { projet_uid: 'p1', projet: 'Maison', type: 'FUNDING', date: '2026-12-16', montant: 500000,
+      libelle: '', epargne_uid: 'seed-sub-22', source: 'Épargne' } };
+  assert.strictEqual(app.post({ ...A, since: 0, changes: [project, funding] }).applied, 2);
+  const r = app.post({ ...B, since: 0, changes: [] });
+  assert.strictEqual(r.rows.projets[0].nom, 'Maison');
+  assert.strictEqual(Number(r.rows.projets[0].objectif), 10000000);
+  assert.strictEqual(r.rows.projets[0].icone, 'construction');
+  const m = r.rows.projets_mouvements[0];
+  assert.strictEqual(m.projet_uid, 'p1');
+  assert.strictEqual(m.date, '2026-12-16');
+  assert.strictEqual(m.type, 'FUNDING');
+  assert.strictEqual(m.epargne_uid, 'seed-sub-22');
+  assert.strictEqual(Number(m.montant), 500000);
+  assert.ok(app.sheets.journal.cells.some((row) => row[3] === 'projets_mouvements' && /financement 500000/.test(row[6])));
+});
+
 console.log(`${n} tests passed`);

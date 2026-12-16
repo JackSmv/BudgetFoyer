@@ -24,6 +24,10 @@ const TABLES = {
     'prix_unitaire', 'quantite', 'echeance'],
   /** Cap of a Budgets section (SAVINGS, FIXED, VARIABLE) for a month: fixed amount or % of the month's income. */
   plafonds_sections: ['mois', 'section', 'mode', 'montant', 'pourcentage'],
+  /** Household projects: target amount, finished or not, icon. */
+  projets: ['nom', 'objectif', 'note', 'termine', 'icone'],
+  /** Project ledger: FUNDING (from a savings fund "epargne_uid" or another "source") or EXPENSE. */
+  projets_mouvements: ['projet_uid', 'projet', 'type', 'date', 'montant', 'libelle', 'epargne_uid', 'source'],
 };
 /**
  * Tabs where a conflict (same row modified on two devices without syncing in between)
@@ -36,7 +40,7 @@ const MERGE = {
 /** Tracking columns added to each tab. */
 const META = ['supprime', 'maj_ms', 'modifie_le', 'appareil', 'appareil_id', 'rev'];
 /** Columns kept as plain text (otherwise Sheets converts "2026-12" into a date). */
-const TEXT_COLUMNS = ['uid', 'categorie_uid', 'sous_categorie_uid', 'membre_uid', 'epargne_uid', 'date',
+const TEXT_COLUMNS = ['uid', 'categorie_uid', 'sous_categorie_uid', 'membre_uid', 'epargne_uid', 'projet_uid', 'date',
   'mois_budgetaire', 'mois', 'type', 'appareil_id', 'echeance'];
 /** Full-date columns (yyyy-MM-dd); the other date-like columns are months (yyyy-MM). */
 const DAY_COLUMNS = ['date', 'echeance'];
@@ -435,6 +439,9 @@ function summary_(tableName, data) {
         data.brouillon ? '(brouillon)' : ''].join(' ').replace(/\s+/g, ' ').trim();
     case 'budgets':
       return [data.sous_categorie, data.mois, data.plafond, data.description || ''].join(' ').trim();
+    case 'projets_mouvements':
+      return [data.projet, data.date, data.type === 'FUNDING' ? 'financement' : 'dépense', data.montant,
+        data.libelle || '', data.source ? '(' + data.source + ')' : ''].join(' ').replace(/\s+/g, ' ').trim();
     case 'plafonds_sections':
       return [data.section, data.mois, data.mode === 'PERCENT' ? data.pourcentage + ' %' : data.montant].join(' ').trim();
     default:

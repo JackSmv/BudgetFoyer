@@ -8,8 +8,9 @@ import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Category::class, SubCategory::class, Member::class, Transaction::class, Budget::class, OutboxEntry::class, SectionCap::class],
-    version = 11,
+    entities = [Category::class, SubCategory::class, Member::class, Transaction::class, Budget::class, OutboxEntry::class, SectionCap::class,
+        Project::class, ProjectEntry::class],
+    version = 13,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -20,11 +21,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun budgetDao(): BudgetDao
     abstract fun outboxDao(): OutboxDao
     abstract fun sectionCapDao(): SectionCapDao
+    abstract fun projectDao(): ProjectDao
 
     companion object {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "budget_foyer.db")
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 // v1 was only a prototype: start again from an empty database.
                 .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
                 .addCallback(SeedCallback)
@@ -146,6 +148,36 @@ val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
                 "`mode` TEXT NOT NULL, `amountCents` INTEGER, `percent` REAL, `updatedAt` INTEGER NOT NULL DEFAULT 0, " +
                 "`updatedBy` TEXT, PRIMARY KEY(`yearMonth`, `section`))"
         )
+    }
+}
+
+/** v11 -> v12: projects and their ledgers (fundings and expenses). */
+val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `projects` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                "`targetCents` INTEGER NOT NULL, `note` TEXT NOT NULL, `closed` INTEGER NOT NULL, `uid` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, `updatedBy` TEXT)"
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_projects_uid` ON `projects` (`uid`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `project_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`projectId` INTEGER NOT NULL, `type` TEXT NOT NULL, `amountCents` INTEGER NOT NULL, `date` INTEGER NOT NULL, " +
+                "`label` TEXT NOT NULL, `savingsSubId` INTEGER, `sourceName` TEXT NOT NULL, `uid` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, `updatedBy` TEXT, " +
+                "FOREIGN KEY(`projectId`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                "FOREIGN KEY(`savingsSubId`) REFERENCES `sub_categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_project_entries_projectId` ON `project_entries` (`projectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_project_entries_savingsSubId` ON `project_entries` (`savingsSubId`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_project_entries_uid` ON `project_entries` (`uid`)")
+    }
+}
+
+/** v12 -> v13: project icons. */
+val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `projects` ADD COLUMN `icon` TEXT NOT NULL DEFAULT ''")
     }
 }
 

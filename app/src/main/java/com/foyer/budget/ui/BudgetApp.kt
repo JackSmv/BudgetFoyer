@@ -53,7 +53,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.foyer.budget.ui.analytics.AnalyticsScreen
+import com.foyer.budget.ui.components.LocalOpenProjects
 import com.foyer.budget.ui.components.LocalOpenSettings
+import com.foyer.budget.ui.projects.ProjectDetailScreen
+import com.foyer.budget.ui.projects.ProjectsScreen
 import com.foyer.budget.ui.components.Refreshable
 import com.foyer.budget.ui.budgets.BudgetsScreen
 import com.foyer.budget.ui.dashboard.DashboardScreen
@@ -73,6 +76,9 @@ private enum class TopLevel(val route: String, @StringRes val labelRes: Int, val
 private object Routes {
     const val EDIT = "edit?id={id}&sub={sub}&amount={amount}"
     const val SETTINGS = "settings"
+    const val PROJECTS = "projects"
+    const val PROJECT = "project/{id}"
+    fun project(id: Long) = "project/$id"
     fun edit(id: Long? = null) = if (id == null) "edit" else "edit?id=$id"
     /** New transaction prefilled from a sub-category's budget. */
     fun editFromBudget(subId: Long, amountCents: Long?) = "edit?sub=$subId&amount=${amountCents ?: -1}"
@@ -104,6 +110,8 @@ fun BudgetApp(
     val openSettings: (() -> Unit)? =
         if (currentRoute == Routes.SETTINGS) null
         else ({ navController.navigate(Routes.SETTINGS) { launchSingleTop = true } })
+    // Projects button in the header of the main pages.
+    val openProjects: () -> Unit = { navController.navigate(Routes.PROJECTS) { launchSingleTop = true } }
 
     fun goTo(dest: TopLevel) = navController.navigate(dest.route) {
         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -175,7 +183,9 @@ fun BudgetApp(
             }
         },
     ) { padding ->
-        CompositionLocalProvider(LocalOpenSettings provides openSettings, LocalDueBell provides dueBell) {
+        CompositionLocalProvider(
+            LocalOpenSettings provides openSettings, LocalDueBell provides dueBell, LocalOpenProjects provides openProjects,
+        ) {
         NavHost(
             navController = navController,
             startDestination = TopLevel.Dashboard.route,
@@ -208,6 +218,22 @@ fun BudgetApp(
                 Refreshable { HistoryScreen(onEdit = { navController.navigate(Routes.edit(it)) }) }
             }
             composable(TopLevel.Analytics.route) { Refreshable { AnalyticsScreen() } }
+            composable(Routes.PROJECTS) {
+                Refreshable {
+                    ProjectsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpen = { navController.navigate(Routes.project(it)) },
+                    )
+                }
+            }
+            composable(Routes.PROJECT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                Refreshable {
+                    ProjectDetailScreen(
+                        projectId = entry.arguments?.getLong("id") ?: -1L,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+            }
             composable(Routes.SETTINGS) { Refreshable { SettingsScreen(onBack = { navController.popBackStack() }) } }
             composable(
                 route = Routes.EDIT,
